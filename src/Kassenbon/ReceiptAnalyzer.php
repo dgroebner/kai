@@ -38,10 +38,14 @@ class ReceiptAnalyzer
             "WICHTIGE REGEL FÜR 'store': Gib als Händler ausschließlich den kurzen, bekannten Markennamen bzw. Kettennamen an " .
             "(z.B. 'REWE', 'Globus', 'Obi', 'Edeka', 'Netto', 'Lidl', 'Aldi', 'Penny', 'Kaufland', 'Flaschenpost', 'Fressnapf', 'dm', 'Rossmann', 'EnBW', 'Stadtwerke Leipzig', 'Vattenfall', 'Aral'). " .
             "Entferne Inhabernamen (wie Lucas Musculus oHG, e.K.), Rechtsformen (GmbH, AG, KG etc.), Filialangaben und Ortsnamen vollständig. " .
-            "BESONDERHEIT BEI LADEABRECHNUNGEN / MOBILITÄT (z.B. EnBW mobility+, Stadtwerke Leipzig): " .
+            "BESONDERHEIT BEI LADEABRECHNUNGEN / MOBILITÄT (z.B. EnBW mobility+, Stadtwerke Leipzig, Vattenfall InCharge): " .
             "Setze 'document_type' auf 'charging_invoice'. " .
-            "Erfasse jeden Einzelladevorgang als separaten Posten in 'items' mit Ladedatum, Ort und geladener kWh im Namen (z.B. 'Ladevorgang 20.09.2026 Ehrenfriedersdorf'), " .
-            "'quantity' als geladene kWh (z.B. 17.40) und 'total_price' als Bruttobetrag dieses Ladevorgangs. " .
+            "Erfasse jeden Einzelladevorgang aus der Detailaufstellung als separaten Posten in 'items' (NICHT zusätzlich die aggregierte Sammelposition von Seite 1) " .
+            "mit Ladedatum, Ort und geladener kWh im Namen (z.B. 'Ladevorgang 20.09.2026 Ehrenfriedersdorf'), " .
+            "'quantity' als geladene kWh (z.B. 17.40) und 'total_price' ZWINGEND als Bruttobetrag inkl. USt. dieses Ladevorgangs. " .
+            "WICHTIG BEI NETTO-EINZELPOSTEN (z.B. Vattenfall InCharge 'exkl. USt.'): Wenn die Einzelauflistung nur Nettobeträge ausweist und die USt. erst auf der Gesamtsumme berechnet wird, " .
+            "rechne jeden Einzelposten mit dem ausgewiesenen USt.-Satz (z.B. * 1.19 bei 19% USt., kaufmännisch auf 2 Nachkommastellen gerundet) in Brutto um, " .
+            "sodass 'unit_price' der Brutto-kWh-Preis ist und die Summe aller 'items.total_price' dem Brutto-Endbetrag ('total') entspricht. " .
             "BESONDERHEIT BEI RECHNUNGEN (z.B. Telekom, Vodafone, O2, StadtRitter, STRATO, Volkswagen / Werkstatt): " .
             "Setze 'document_type' auf 'mobile_bill' (bei Mobilfunkrechnungen) bzw. 'landline_bill' (bei Festnetz-/DSL-/Internet-Rechnungen) bzw. 'alarm_bill' (bei Alarmanlagen-, Sicherheits- und Aufschaltungsrechnungen wie StadtRitter) bzw. 'hosting_bill' (bei Webhosting-, Server-, Domain- und Cloud-Rechnungen wie STRATO) bzw. 'invoice' (bei sonstigen Rechnungen, z.B. Werkstatt- & Fahrzeugrechnungen). " .
             "Extrahiere zusätzlich: 'invoice_number' (Rechnungsnummer), 'due_date' (angekündigtes Abbuchungs-/Zahlungsdatum YYYY-MM-DD), " .
