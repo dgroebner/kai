@@ -297,9 +297,9 @@ foreach ($visibleBriefingWidgets as $widgetKey => $meta) {
         </section>
 
         <section class="card profile-section-card">
-            <h2>☀️ Start-Briefing (Daily Briefing)</h2>
+            <h2>☀️ Tagesübersicht</h2>
             <p class="text-muted">
-                Legen Sie fest, welche Informationskacheln beim Öffnen des Dashboards im Briefing-Popup angezeigt werden
+                Legen Sie fest, welche Informationskacheln beim Öffnen der Startseite in der Tagesübersicht angezeigt werden
                 und in welcher Reihenfolge diese erscheinen sollen.
             </p>
 
@@ -313,7 +313,7 @@ foreach ($visibleBriefingWidgets as $widgetKey => $meta) {
                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                             <div>
                                 <strong style="font-size: 1rem; color: var(--text-main, #f8fafc);">Automatisches Popup in der Übersicht öffnen</strong>
-                                <br><small class="text-muted">Öffnet das Briefing automatisch beim Aufruf des Dashboards nach Ablauf des eingestellten Cooldowns. Wenn deaktiviert, kann es jederzeit manuell über das Sonnen-Symbol geöffnet werden.</small>
+                                <br><small class="text-muted">Öffnet die Tagesübersicht automatisch beim Aufruf der Startseite nach Ablauf der eingestellten Wartezeit. Wenn deaktiviert, kann sie jederzeit manuell über das Sonnen-Symbol geöffnet werden.</small>
                             </div>
                             <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-weight: 500;">
                                 <input type="checkbox" name="briefing_popup_enabled" value="1" <?= $isBriefingPopupEnabled ? 'checked' : '' ?> class="profile-checkbox">
@@ -390,7 +390,7 @@ foreach ($visibleBriefingWidgets as $widgetKey => $meta) {
                     </div>
 
                     <div class="form-actions">
-                        <button type="submit" name="save_briefing" value="1" class="btn btn-save">💾 Briefing-Einstellungen speichern</button>
+                        <button type="submit" name="save_briefing" value="1" class="btn btn-save">💾 Tagesübersicht speichern</button>
                     </div>
                 </form>
             <?php endif; ?>

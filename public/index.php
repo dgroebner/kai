@@ -52,7 +52,7 @@ if (!empty($dailyWisdom)) {
         <h1>Willkommen, <?= htmlspecialchars($_SESSION['user_name'] ?? '', ENT_QUOTES, 'UTF-8') ?></h1>
         <div class="page-header-actions">
             <span class="last-update">Authentifiziert als: <?= htmlspecialchars($_SESSION['user_email'] ?? '', ENT_QUOTES, 'UTF-8') ?></span>
-            <button type="button" id="open-briefing-btn" class="btn btn-outline briefing-header-btn" title="Daily Briefing anzeigen">☀️ Briefing</button>
+            <button type="button" id="open-briefing-btn" class="btn btn-outline briefing-header-btn" title="Tagesübersicht anzeigen">☀️ Tagesübersicht</button>
             <a href="profile.php" class="btn btn-outline">👤 Profil</a>
             <a href="login.php?logout=1" class="btn btn-outline">Sicher abmelden</a>
         </div>

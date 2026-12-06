@@ -121,7 +121,7 @@
                     <div class="briefing-header-left">
                         <span class="briefing-header-icon">☀️</span>
                         <div>
-                            <h2 class="briefing-header-title" id="briefing-modal-title">Daily Briefing</h2>
+                            <h2 class="briefing-header-title" id="briefing-modal-title">Tagesübersicht</h2>
                             <span class="briefing-header-sub">${KaiHtml.escape(currentDateStr)}</span>
                         </div>
                     </div>
