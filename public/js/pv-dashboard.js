@@ -516,4 +516,76 @@ document.addEventListener("DOMContentLoaded", function () {
             console.error('Fehler beim Initialisieren des Vergleichs-Charts:', e);
         }
     }
+
+    const dynCanvas = document.getElementById('dynamicPriceChart');
+    if (dynCanvas && typeof Chart !== 'undefined') {
+        try {
+            const labels = JSON.parse(dynCanvas.dataset.labels || '[]');
+            const dynamicData = JSON.parse(dynCanvas.dataset.dynamic || '[]');
+            const fixedData = JSON.parse(dynCanvas.dataset.fixed || '[]');
+
+            new Chart(dynCanvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Dynamischer Tarif (ct/kWh)',
+                            data: dynamicData,
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                            borderWidth: 2,
+                            pointRadius: labels.length <= 48 ? 2 : 0,
+                            tension: 0.2,
+                            fill: true,
+                            spanGaps: true
+                        },
+                        {
+                            label: 'Festtarif (ct/kWh)',
+                            data: fixedData,
+                            borderColor: '#ef4444',
+                            backgroundColor: 'transparent',
+                            borderWidth: 2,
+                            borderDash: [6, 4],
+                            pointRadius: 0,
+                            tension: 0,
+                            fill: false
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#94a3b8',
+                                font: {size: 11}
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {color: '#94a3b8', maxTicksLimit: 12},
+                            grid: {color: 'rgba(255, 255, 255, 0.05)'}
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {display: true, text: 'Preis (ct/kWh brutto)', color: '#94a3b8'},
+                            ticks: {color: '#94a3b8'},
+                            grid: {color: 'rgba(255, 255, 255, 0.05)'}
+                        }
+                    }
+                }
+            });
+        } catch (e) {
+            console.error('Fehler beim Initialisieren des Dynamik-Charts:', e);
+        }
+    }
 });

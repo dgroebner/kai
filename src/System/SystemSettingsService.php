@@ -139,4 +139,56 @@ class SystemSettingsService
         $this->repository->set('recipe_household_preferences', $householdPrefs, 'Rezepte: Weitere Haushalts-Vorlieben & No-Gos');
         $this->repository->set('recipe_available_tools', $availableTools, 'Rezepte: Vorhandene Küchenwerkzeuge & Helfer');
     }
+
+    public function getDynamicTariffFixedFeeNet(): float
+    {
+        return max(0.0, (float)$this->repository->get('dynamic_tariff_fixed_fee_net_kwh', 0.1500));
+    }
+
+    public function getDynamicTariffVatPct(): float
+    {
+        return max(0.0, min(50.0, (float)$this->repository->get('dynamic_tariff_vat_pct', 19.0)));
+    }
+
+    public function getDynamicTariffWallboxKw(): float
+    {
+        return max(1.0, min(50.0, (float)$this->repository->get('dynamic_tariff_wallbox_kw', 11.0)));
+    }
+
+    public function getDynamicTariffEvWindowHours(): int
+    {
+        return max(1, min(48, (int)$this->repository->get('dynamic_tariff_ev_window_h', 14)));
+    }
+
+    public function getDynamicTariffDishwasherKwh(): float
+    {
+        return max(0.2, min(5.0, (float)$this->repository->get('dynamic_tariff_dishwasher_kwh', 1.2)));
+    }
+
+    public function getDynamicTariffDishwasherMinAdvantageCt(): float
+    {
+        return max(0.0, min(100.0, (float)$this->repository->get('dynamic_tariff_dishwasher_min_advantage_ct', 2.0)));
+    }
+
+    /**
+     * Speichert die Konfigurationsparameter für den dynamischen Stromtarif.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function saveDynamicTariffSettings(array $data): void
+    {
+        $fixedFeeNet = max(0.0, min(1.0, (float)str_replace(',', '.', (string)($data['fixed_fee_net_kwh'] ?? '0.1500'))));
+        $vatPct = max(0.0, min(50.0, (float)str_replace(',', '.', (string)($data['vat_pct'] ?? '19'))));
+        $wallboxKw = max(1.0, min(50.0, (float)str_replace(',', '.', (string)($data['wallbox_kw'] ?? '11.0'))));
+        $evWindowH = max(1, min(48, (int)($data['ev_window_h'] ?? 14)));
+        $dishwasherKwh = max(0.2, min(5.0, (float)str_replace(',', '.', (string)($data['dishwasher_kwh'] ?? '1.2'))));
+        $minAdvCt = max(0.0, min(100.0, (float)str_replace(',', '.', (string)($data['dishwasher_min_advantage_ct'] ?? '2.0'))));
+
+        $this->repository->set('dynamic_tariff_fixed_fee_net_kwh', number_format($fixedFeeNet, 4, '.', ''), 'Dynamischer Tarif: Fixblock Netzentgelte/Abgaben/Aufschlag netto (€/kWh)');
+        $this->repository->set('dynamic_tariff_vat_pct', number_format($vatPct, 2, '.', ''), 'Dynamischer Tarif: Mehrwertsteuer (%)');
+        $this->repository->set('dynamic_tariff_wallbox_kw', number_format($wallboxKw, 2, '.', ''), 'Dynamischer Tarif: Max. Wallbox-Ladeleistung (kW)');
+        $this->repository->set('dynamic_tariff_ev_window_h', (string)$evWindowH, 'Dynamischer Tarif: E-Auto Verschiebefenster (Stunden)');
+        $this->repository->set('dynamic_tariff_dishwasher_kwh', number_format($dishwasherKwh, 2, '.', ''), 'Dynamischer Tarif: Geschirrspüler Energiebedarf je Spülgang (kWh)');
+        $this->repository->set('dynamic_tariff_dishwasher_min_advantage_ct', number_format($minAdvCt, 2, '.', ''), 'Dynamischer Tarif: Mindest-Preisvorteil Geschirrspüler (ct/Spülgang)');
+    }
 }

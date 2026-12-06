@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../../bootstrap.php';
 
+use Kai\Tools\PVCharge\DynamicTariffService;
 use Kai\Tools\PVCharge\PvDashboardService;
 use Kai\Tools\PVCharge\PvForecastRepository;
 use Kai\Tools\PVCharge\PvTelemetryRepository;
+use Kai\Tools\PVCharge\SpotPriceService;
 use Kai\Tools\Shared\Log\Logger;
 use Kai\Tools\Shared\Security\Auth;
 
@@ -21,24 +23,51 @@ $dashboardService = new PvDashboardService($telemetryRepository);
 $settingsService = new \Kai\Tools\System\SystemSettingsService();
 
 $tab = $_GET['tab'] ?? 'live';
+if (!in_array($tab, ['live', 'history', 'dynamic'], true)) {
+    $tab = 'live';
+}
 $importPrice = $settingsService->getGridImportPrice();
 $exportPrice = $settingsService->getGridExportPrice();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_real_yield') {
-    // CSRF-Token prüfen
-    if (!Auth::isValidCsrfToken($_POST['csrf_token'] ?? null)) {
-        http_response_code(403);
-        exit("Ungültiger CSRF-Token.");
-    }
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $postAction = $_POST['action'] ?? '';
+    if (in_array($postAction, ['save_real_yield', 'save_dynamic_tariff_settings', 'sync_spot_prices'], true)) {
+        if (!Auth::isValidCsrfToken($_POST['csrf_token'] ?? null)) {
+            http_response_code(403);
+            exit("Ungültiger CSRF-Token.");
+        }
 
-    $yieldData = is_array($_POST['real_yield'] ?? null) ? $_POST['real_yield'] : [];
-
-    try {
-        $forecastRepository->saveRealYields($yieldData);
-        $successMessage = "Tatsächliche Erträge erfolgreich gespeichert.";
-    } catch (Throwable $e) {
-        $logger->error("PVCharge index.php: Fehler beim Speichern der echten Erträge.", ['error' => $e->getMessage()]);
-        $errorMessage = "Fehler beim Speichern. Bitte versuche es später erneut.";
+        if ($postAction === 'save_real_yield') {
+            $yieldData = is_array($_POST['real_yield'] ?? null) ? $_POST['real_yield'] : [];
+            try {
+                $forecastRepository->saveRealYields($yieldData);
+                $successMessage = "Tatsächliche Erträge erfolgreich gespeichert.";
+            } catch (Throwable $e) {
+                $logger->error("PVCharge index.php: Fehler beim Speichern der echten Erträge.", ['error' => $e->getMessage()]);
+                $errorMessage = "Fehler beim Speichern. Bitte versuche es später erneut.";
+            }
+        } elseif ($postAction === 'save_dynamic_tariff_settings') {
+            $tab = 'dynamic';
+            try {
+                $settingsService->saveDynamicTariffSettings($_POST);
+                $successMessage = "Parameter für den dynamischen Tarif gespeichert.";
+            } catch (Throwable $e) {
+                $logger->error("PVCharge index.php: Fehler beim Speichern der Tarif-Parameter.", ['error' => $e->getMessage()]);
+                $errorMessage = "Fehler beim Speichern der Parameter.";
+            }
+        } elseif ($postAction === 'sync_spot_prices') {
+            $tab = 'dynamic';
+            try {
+                $spotService = new SpotPriceService(logger: $logger);
+                $syncRes = $spotService->syncUpcomingAndToday();
+                $backfillRes = $spotService->backfillHistory(365);
+                $totalNew = (int)$syncRes['synced_slots'] + (int)$backfillRes['synced_slots'];
+                $successMessage = "Börsenstrompreise synchronisiert ({$totalNew} Slots aktualisiert).";
+            } catch (Throwable $e) {
+                $logger->error("PVCharge index.php: Fehler beim Synchronisieren der Börsenpreise.", ['error' => $e->getMessage()]);
+                $errorMessage = "Fehler beim Abruf der Börsenpreise.";
+            }
+        }
     }
 }
 
@@ -200,6 +229,23 @@ if ($tab === 'history') {
     $historyDays = $telemetryRepository->getHistoryAggregates($historyInterval, $historyPerPage, $historyOffset);
 }
 
+// --- Daten für den Tab "Dynamischer Tarif" laden ---
+$dynamicPeriod = $_GET['period'] ?? 'day';
+if (!in_array($dynamicPeriod, ['day', 'week', 'month', 'year'], true)) {
+    $dynamicPeriod = 'day';
+}
+$dynamicRefDate = is_string($_GET['ref'] ?? null) ? $_GET['ref'] : null;
+$dynamicData = [];
+if ($tab === 'dynamic') {
+    try {
+        $dynamicService = new DynamicTariffService(settingsService: $settingsService);
+        $dynamicData = $dynamicService->analyzePeriod($dynamicPeriod, $dynamicRefDate, true);
+    } catch (Throwable $e) {
+        $logger->error("PVCharge index.php: Fehler bei der Auswertung des dynamischen Tarifs.", ['error' => $e->getMessage()]);
+        $errorMessage = "Die Auswertung konnte nicht vollständig geladen werden.";
+    }
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -235,10 +281,223 @@ if ($tab === 'history') {
     <div class="period-switcher" style="justify-content: flex-start; margin-bottom: 1.5rem;">
         <a href="index.php?tab=live" class="btn <?= $tab === 'live' ? '' : 'btn-outline' ?>">⚡ Live & Prognose</a>
         <a href="index.php?tab=history" class="btn <?= $tab === 'history' ? '' : 'btn-outline' ?>">📅 Tageswerte (Historie)</a>
+        <a href="index.php?tab=dynamic" class="btn <?= $tab === 'dynamic' ? '' : 'btn-outline' ?>">📉 Dynamischer Tarif</a>
     </div>
 
+    <?php if (!empty($successMessage)): ?>
+        <div class="alert alert-success u-mb-md" style="padding: 0.75rem 1rem; border-radius: 8px; background: rgba(16, 185, 129, 0.15); border: 1px solid var(--pv-green); color: var(--pv-green); margin-bottom: 1rem;">
+            <?= htmlspecialchars($successMessage, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+    <?php if (!empty($errorMessage)): ?>
+        <div class="alert alert-danger u-mb-md" style="padding: 0.75rem 1rem; border-radius: 8px; background: rgba(239, 68, 68, 0.15); border: 1px solid var(--color-red); color: var(--color-red); margin-bottom: 1rem;">
+            <?= htmlspecialchars($errorMessage, ENT_QUOTES, 'UTF-8') ?>
+        </div>
+    <?php endif; ?>
+
     <main>
-        <?php if ($tab === 'history'): ?>
+        <?php if ($tab === 'dynamic'): ?>
+            <div class="section-title">Dynamischer Stromtarif vs. Festtarif (Stadtwerke Leipzig Simulation)</div>
+
+            <!-- Zeitraum-Auswahl -->
+            <div class="period-switcher" style="margin-bottom: 1rem; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <?php $refParam = $dynamicData['ref_date'] ?? date('Y-m-d'); ?>
+                    <a href="index.php?tab=dynamic&period=day&ref=<?= urlencode($refParam) ?>" class="btn <?= $dynamicPeriod === 'day' ? '' : 'btn-outline' ?>">Tag</a>
+                    <a href="index.php?tab=dynamic&period=week&ref=<?= urlencode($refParam) ?>" class="btn <?= $dynamicPeriod === 'week' ? '' : 'btn-outline' ?>">Woche</a>
+                    <a href="index.php?tab=dynamic&period=month&ref=<?= urlencode($refParam) ?>" class="btn <?= $dynamicPeriod === 'month' ? '' : 'btn-outline' ?>">Monat</a>
+                    <a href="index.php?tab=dynamic&period=year&ref=<?= urlencode($refParam) ?>" class="btn <?= $dynamicPeriod === 'year' ? '' : 'btn-outline' ?>">Jahr</a>
+                </div>
+                <?php if (!empty($dynamicData)): ?>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                        <a href="index.php?tab=dynamic&period=<?= htmlspecialchars($dynamicPeriod, ENT_QUOTES, 'UTF-8') ?>&ref=<?= urlencode($dynamicData['prev_date']) ?>" class="btn btn-outline">&larr; Zurück</a>
+                        <span style="font-weight: 600; padding: 0 0.5rem;"><?= htmlspecialchars($dynamicData['period_label'], ENT_QUOTES, 'UTF-8') ?></span>
+                        <a href="index.php?tab=dynamic&period=<?= htmlspecialchars($dynamicPeriod, ENT_QUOTES, 'UTF-8') ?>&ref=<?= urlencode($dynamicData['next_date']) ?>" class="btn btn-outline">Weiter &rarr;</a>
+                        <a href="index.php?tab=dynamic&period=<?= htmlspecialchars($dynamicPeriod, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline">Heute</a>
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <?php if (!empty($dynamicData)):
+                $costs = $dynamicData['costs'];
+                $energy = $dynamicData['energy'];
+                $pStats = $dynamicData['price_stats'];
+                $opt = $dynamicData['optimization'];
+                $dynSet = $dynamicData['settings'];
+                $chart = $dynamicData['chart'];
+                $cacheStats = $dynamicData['cache_stats'];
+
+                $fmtEur = static fn(float $v): string => number_format($v, 2, ',', '.') . ' €';
+                $fmtSignedEur = static fn(float $v): string => ($v > 0 ? '+' : '') . number_format($v, 2, ',', '.') . ' €';
+                $fmtSignedPct = static fn(float $v): string => ($v > 0 ? '+' : '') . number_format($v, 1, ',', '.') . ' %';
+                $fmtCt = static fn(?float $v): string => $v !== null ? number_format($v, 2, ',', '.') . ' ct/kWh' : '–';
+            ?>
+
+            <!-- Drei Kostenberechnungen -->
+            <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                <div class="card" style="padding: 1.25rem;">
+                    <div class="kpi-label">1. Festtarif (Ist-Kosten)</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; margin: 0.35rem 0;">
+                        <?= $fmtEur((float)$costs['fixed_eur']) ?>
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--color-text-muted);">
+                        Arbeitspreis: <?= $fmtCt((float)$pStats['fixed_ct']) ?><br>
+                        Netzbezug: <?= number_format((float)$energy['total_grid_kwh'], 1, ',', '.') ?> kWh
+                    </div>
+                </div>
+
+                <div class="card" style="padding: 1.25rem;">
+                    <div class="kpi-label">2. Dynamisch 1:1 (ohne Optimierung)</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; margin: 0.35rem 0; color: <?= $costs['diff_1to1_vs_fixed_eur'] <= 0 ? 'var(--pv-green)' : 'var(--color-red)' ?>;">
+                        <?= $fmtEur((float)$costs['dynamic_1to1_eur']) ?>
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--color-text-muted);">
+                        vs. Festtarif:
+                        <strong style="color: <?= $costs['diff_1to1_vs_fixed_eur'] <= 0 ? 'var(--pv-green)' : 'var(--color-red)' ?>;">
+                            <?= $fmtSignedEur((float)$costs['diff_1to1_vs_fixed_eur']) ?> (<?= $fmtSignedPct((float)$costs['diff_1to1_vs_fixed_pct']) ?>)
+                        </strong><br>
+                        Ø Preis: <?= $fmtCt($pStats['avg_ct']) ?>
+                    </div>
+                </div>
+
+                <div class="card" style="padding: 1.25rem; border: 1px solid rgba(16, 185, 129, 0.35);">
+                    <div class="kpi-label">3. Dynamisch (optimiert)</div>
+                    <div style="font-size: 1.6rem; font-weight: 700; margin: 0.35rem 0; color: <?= $costs['diff_opt_vs_fixed_eur'] <= 0 ? 'var(--pv-green)' : 'var(--color-red)' ?>;">
+                        <?= $fmtEur((float)$costs['dynamic_opt_eur']) ?>
+                    </div>
+                    <div style="font-size: 0.85rem; color: var(--color-text-muted);">
+                        vs. Festtarif:
+                        <strong style="color: <?= $costs['diff_opt_vs_fixed_eur'] <= 0 ? 'var(--pv-green)' : 'var(--color-red)' ?>;">
+                            <?= $fmtSignedEur((float)$costs['diff_opt_vs_fixed_eur']) ?> (<?= $fmtSignedPct((float)$costs['diff_opt_vs_fixed_pct']) ?>)
+                        </strong><br>
+                        vs. 1:1:
+                        <strong style="color: var(--pv-green);">
+                            <?= $fmtSignedEur((float)$costs['diff_opt_vs_1to1_eur']) ?> (<?= $fmtSignedPct((float)$costs['diff_opt_vs_1to1_pct']) ?>)
+                        </strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preisverlauf-Chart -->
+            <div class="card u-mb-lg" style="padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                    <h3 style="margin: 0; font-size: 1.05rem;">Preisverlauf (Brutto-Haushaltspreis inkl. <?= number_format((float)$dynSet['vat_pct'], 0, ',', '.') ?> % USt.)</h3>
+                    <div style="font-size: 0.85rem; color: var(--color-text-muted); display: flex; gap: 1rem; flex-wrap: wrap;">
+                        <span>Min: <strong><?= $fmtCt($pStats['min_ct']) ?></strong></span>
+                        <span>Ø: <strong><?= $fmtCt($pStats['avg_ct']) ?></strong></span>
+                        <span>Max: <strong><?= $fmtCt($pStats['max_ct']) ?></strong></span>
+                        <span>Unter Festtarif: <strong><?= number_format((float)$pStats['below_fixed_pct'], 0, ',', '.') ?> %</strong> der Zeit</span>
+                    </div>
+                </div>
+                <div style="position: relative; height: 300px; width: 100%;">
+                    <canvas id="dynamicPriceChart"
+                            data-labels="<?= htmlspecialchars(json_encode($chart['labels']), ENT_QUOTES, 'UTF-8') ?>"
+                            data-dynamic="<?= htmlspecialchars(json_encode($chart['dynamic_ct']), ENT_QUOTES, 'UTF-8') ?>"
+                            data-fixed="<?= htmlspecialchars(json_encode($chart['fixed_ct']), ENT_QUOTES, 'UTF-8') ?>">
+                    </canvas>
+                </div>
+                <?php if ($energy['coverage_pct'] < 99.0): ?>
+                    <div style="margin-top: 0.75rem; font-size: 0.8rem; color: var(--color-text-muted);">
+                        Hinweis: Für <?= number_format((float)$energy['coverage_pct'], 1, ',', '.') ?> % des Netzbezugs lagen gecachte Börsenpreise vor (Lücken werden mit dem Festtarif bewertet).
+                    </div>
+                <?php endif; ?>
+            </div>
+
+            <!-- Optimierungs-Aufschlüsselung -->
+            <?php
+                $totalOptSavings = (float)$opt['total_savings_eur'];
+                $evSavings = (float)$opt['ev']['savings_eur'];
+                $dwSavings = (float)$opt['dishwasher']['savings_eur'];
+                $evSharePct = $totalOptSavings > 0 ? ($evSavings / $totalOptSavings) * 100.0 : 0.0;
+                $dwSharePct = $totalOptSavings > 0 ? ($dwSavings / $totalOptSavings) * 100.0 : 0.0;
+            ?>
+            <div class="card" style="padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
+                <h3 style="margin-top: 0; font-size: 1.05rem;">Realistische Lastverschiebung (Optimierungsanteile)</h3>
+                <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                    <div style="background: var(--bg-surface-hover); padding: 0.9rem; border-radius: 8px;">
+                        <div class="kpi-label">🚗 Hebel 1: E-Auto (Wallbox)</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--pv-green); margin: 0.25rem 0;">
+                            -<?= $fmtEur($evSavings) ?>
+                        </div>
+                        <div style="font-size: 0.8rem; color: var(--color-text-muted);">
+                            Anteil: <?= number_format($evSharePct, 0, ',', '.') ?> % &middot;
+                            <?= (int)$opt['ev']['shifted_charges'] ?>/<?= (int)$opt['ev']['charges_count'] ?> Ladevorgänge &middot;
+                            <?= number_format((float)$opt['ev']['shifted_kwh'], 1, ',', '.') ?> kWh verlagert
+                        </div>
+                    </div>
+                    <div style="background: var(--bg-surface-hover); padding: 0.9rem; border-radius: 8px;">
+                        <div class="kpi-label">🍽️ Hebel 2: Geschirrspüler (10–12 Uhr)</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--pv-green); margin: 0.25rem 0;">
+                            -<?= $fmtEur($dwSavings) ?>
+                        </div>
+                        <div style="font-size: 0.8rem; color: var(--color-text-muted);">
+                            Anteil: <?= number_format($dwSharePct, 0, ',', '.') ?> % &middot;
+                            <?= (int)$opt['dishwasher']['shifted_days'] ?>/<?= (int)$opt['dishwasher']['detected_days'] ?> Spültage &middot;
+                            <?= number_format((float)$opt['dishwasher']['shifted_kwh'], 1, ',', '.') ?> kWh verlagert
+                        </div>
+                    </div>
+                </div>
+                <div style="font-size: 0.82rem; color: var(--color-text-muted); line-height: 1.45;">
+                    <strong>Modell-Annahmen:</strong> Kochen (ca. 17–20 Uhr), Backen (ca. 13–16 Uhr), Waschmaschine/Trockner sowie der reale PV-Eigenverbrauch und die Hausbatterie bleiben unverändert im historischen Netzbezugsprofil. Verschoben werden ausschließlich Heim-Ladevorgänge (max. <?= number_format((float)$dynSet['wallbox_kw'], 1, ',', '.') ?> kW, Fenster <?= (int)$dynSet['ev_window_h'] ?> h) sowie erkannte Geschirrspüler-Spitzen (10–12 Uhr, <?= number_format((float)$dynSet['dishwasher_kwh'], 1, ',', '.') ?> kWh/Spülgang).
+                </div>
+            </div>
+
+            <!-- Konfiguration & Börsenpreis-Cache -->
+            <div class="card" style="padding: 1.25rem 1.5rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+                    <h3 style="margin: 0; font-size: 1.05rem;">Tarif- & Simulationsparameter</h3>
+                    <form method="post" action="index.php?tab=dynamic&period=<?= htmlspecialchars($dynamicPeriod, ENT_QUOTES, 'UTF-8') ?>&ref=<?= urlencode($dynamicData['ref_date']) ?>" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="action" value="sync_spot_prices">
+                        <button type="submit" class="btn btn-outline">🔄 Börsenpreise synchronisieren / Historie laden</button>
+                    </form>
+                </div>
+
+                <form method="post" action="index.php?tab=dynamic&period=<?= htmlspecialchars($dynamicPeriod, ENT_QUOTES, 'UTF-8') ?>&ref=<?= urlencode($dynamicData['ref_date']) ?>">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="save_dynamic_tariff_settings">
+
+                    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; margin-bottom: 1rem;">
+                        <div>
+                            <label for="fixed_fee_net_kwh" style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">Fixblock netto (€/kWh)</label>
+                            <input type="number" step="0.0001" min="0" max="1" id="fixed_fee_net_kwh" name="fixed_fee_net_kwh" value="<?= htmlspecialchars(number_format((float)$dynSet['fixed_fee_net_kwh'], 4, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="yield-input" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label for="vat_pct" style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">Umsatzsteuer (%)</label>
+                            <input type="number" step="0.1" min="0" max="50" id="vat_pct" name="vat_pct" value="<?= htmlspecialchars(number_format((float)$dynSet['vat_pct'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="yield-input" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label for="wallbox_kw" style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">Max. Wallbox-Leistung (kW)</label>
+                            <input type="number" step="0.1" min="1" max="50" id="wallbox_kw" name="wallbox_kw" value="<?= htmlspecialchars(number_format((float)$dynSet['wallbox_kw'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="yield-input" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label for="ev_window_h" style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">E-Auto Verschiebefenster (h)</label>
+                            <input type="number" step="1" min="1" max="48" id="ev_window_h" name="ev_window_h" value="<?= (int)$dynSet['ev_window_h'] ?>" class="yield-input" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label for="dishwasher_kwh" style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">Geschirrspüler Bedarf (kWh)</label>
+                            <input type="number" step="0.1" min="0.2" max="5" id="dishwasher_kwh" name="dishwasher_kwh" value="<?= htmlspecialchars(number_format((float)$dynSet['dishwasher_kwh'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="yield-input" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label for="dishwasher_min_advantage_ct" style="display: block; font-size: 0.8rem; color: var(--color-text-muted); margin-bottom: 0.25rem;">Min. Vorteil Spüler (ct)</label>
+                            <input type="number" step="0.5" min="0" max="100" id="dishwasher_min_advantage_ct" name="dishwasher_min_advantage_ct" value="<?= htmlspecialchars(number_format((float)$dynSet['dishwasher_min_advantage_ct'], 1, '.', ''), ENT_QUOTES, 'UTF-8') ?>" class="yield-input" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                        <span style="font-size: 0.8rem; color: var(--color-text-muted);">
+                            Preis-Cache: <?= (int)($cacheStats['total_slots'] ?? 0) ?> Slots
+                            <?php if (!empty($cacheStats['min_slot']) && !empty($cacheStats['max_slot'])): ?>
+                                (<?= date('d.m.Y', strtotime($cacheStats['min_slot'])) ?> – <?= date('d.m.Y', strtotime($cacheStats['max_slot'])) ?>)
+                            <?php endif; ?>
+                        </span>
+                        <button type="submit" class="btn">💾 Parameter speichern</button>
+                    </div>
+                </form>
+            </div>
+            <?php endif; ?>
+
+        <?php elseif ($tab === 'history'): ?>
             <div class="section-title">Aggregierte Werte der Vergangenheit</div>
             
             <!-- Interval-Switcher -->

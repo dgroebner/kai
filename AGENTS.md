@@ -166,6 +166,7 @@ Die folgenden domainübergreifenden Zugriffe sind bewusst gesetzt und dokumentie
 | `Bank\BankGiroService` | `Kassenbon\ReceiptMatcher` | Nach dem Import neuer Umsätze werden offene Kassenbons den Buchungen zugeordnet. |
 | `Bank\CreditCardService` | `Kassenbon\ReceiptMatcher` | Analog für importierte Kreditkartenabrechnungen. |
 | `public/pvcharge/index.php` | `System\SystemSettingsService` | Liest die globalen Strom-Bezugs- und Einspeisepreise aus `system_settings`. |
+| `PVCharge\DynamicTariffService` | `System\SystemSettingsService`, `vehicle_charges` (Car) | Liest/speichert Tarif-Parameter und nutzt Heim-Ladevorgänge für die Lastverschiebungs-Simulation. |
 | `public/shared/mail.php` | `School\*` | Führt im asynchronen Cronjob den stündlichen Abgleich der Vertretungspläne mit aus. |
 | `public/shared/mail.php` | `Gamification\*` | Führt im asynchronen Cronjob den stündlichen Abgleich überfälliger Aufgaben und Generierung anstehender Tagesaufgaben durch. |
 | `public/shared/mail.php` | `Einkaufsliste\*` | Führt im asynchronen Cronjob die Aktualisierung des Einkaufslisten-Lernens aus eBons durch. |
