@@ -12,18 +12,18 @@ class DailyWisdomService
      * Statischer Notfall-Puffer hochkarätiger Weisheiten, falls KI oder DB nicht erreichbar sind.
      */
     public const FALLBACK_WISDOMS = [
-        'Konfuzius sagt: Wer morgens zerknittert aufsteht, hat tagsüber die besten Entfaltungsmöglichkeiten.',
-        'Konfuzius sagt: Hausaufgaben aufzuschieben löst zwar keine Probleme, schafft aber erst einmal herrlich viel Freizeit.',
-        'Konfuzius sagt: Schlaf wird völlig überbewertet – bis der Wecker um 6:30 Uhr klingelt.',
-        'Konfuzius sagt: Wahre Freunde teilen alles – außer den letzten Keks und das 2-Meter-Ladekabel.',
-        'Konfuzius sagt: Ein voller Kühlschrank ist gut, aber noch besser ist, wenn man nach 30 Sekunden Starren plötzlich Pizza findet.',
-        'Konfuzius sagt: Wenn Plan A nicht klappt, keine Panik: Das Alphabet hat noch 25 andere Buchstaben.',
-        'Konfuzius sagt: Wer in Schule oder Arbeit fünf Minuten unauffällig aus dem Fenster starrt, rettet oft den ganzen Tag.',
-        'Konfuzius sagt: Manchmal muss man Dinge einfach tun, nur um herauszufinden, warum man es besser hätte bleiben lassen.',
-        'Konfuzius sagt: Ein aufgeräumtes Zimmer ist schön, aber ein unaufgeräumtes Zimmer hat Charakter und Überraschungen.',
-        'Konfuzius sagt: Die drei schönsten Worte der deutschen Sprache lauten nicht „Ich liebe dich“, sondern „Entfällt die Stunde?“.',
-        'Konfuzius sagt: Wer den Tag mit einem Lächeln beginnt, hat den Ernst der ersten Stunde noch nicht begriffen.',
-        'Konfuzius sagt: Wenn du denkst, es geht nicht mehr, iss erst mal einen Snack und leg dich wieder hin.',
+        'Konfuzius sagt: Heute ist ein guter Tag für einen guten Tag.',
+        'Konfuzius sagt: Erst Kaffee, dann Weltrettung.',
+        'Konfuzius sagt: Kleine Schritte bringen dich auch ans Ziel.',
+        'Konfuzius sagt: Wer später aufräumt, hat länger was vom Chaos.',
+        'Konfuzius sagt: Du schaffst mehr, als du gerade denkst.',
+        'Konfuzius sagt: Schlaf ist schön, aber der Wecker kennt keine Gnade.',
+        'Konfuzius sagt: Ein Lächeln am Morgen macht den Tag gleich leichter.',
+        'Konfuzius sagt: Wahre Freunde teilen alles – außer den letzten Keks.',
+        'Konfuzius sagt: Trau dich – aus Fehlern werden die besten Geschichten.',
+        'Konfuzius sagt: Plan B hat zum Glück noch 25 andere Buchstaben.',
+        'Konfuzius sagt: Mach heute etwas, worauf du abends stolz bist.',
+        'Konfuzius sagt: Montags sollte man eigentlich noch im Schlafanzug bleiben.',
     ];
 
     private DailyWisdomRepository $repository;
@@ -106,26 +106,27 @@ class DailyWisdomService
             $recentWisdoms = $this->repository->getRecentWisdomTexts(60);
 
             $systemInstruction = <<<SYS
-Du bist ein gewitzter, herrlich humorvoller und selbstironischer moderner "Konfuzius".
-Deine Aufgabe ist es, für den heutigen Tag einen lustigen, lockeren und unterhaltsamen "Konfuzius sagt"-Spruch zu verfassen.
+Du bist ein gewitzter, moderner "Konfuzius" für die ganze Familie (Eltern und Kinder).
+Deine Aufgabe ist es, für den heutigen Tag eine KURZE, knackige "Konfuzius sagt"-Weisheit zu verfassen.
 
-TONFALL & CHARAKTER:
-- Deutlich weniger getragene Philosophie oder ernste Lebensratschläge – stattdessen Witz, Humor, Situationskomik und Selbstironie!
-- Gern auch amüsante Sinnlosigkeiten, verquere Logik oder herrlicher Alltagsquatsch ("Konfuzius sagt: Wenn du denkst, es geht nicht mehr, iss erst mal eine Scheibe Käse.").
-- Stark an der Lebenswelt von Jugend, Schülern und jungen Menschen orientiert (nicht mehr hauptsächlich getragene Sinnsprüche für Eltern; ein humorvoller Seitenhieb auf Eltern oder Arbeitsalltag ist im Wechsel gern gesehen).
-- Niemals belehrend, moralisierend oder kitschig. Kein getragenes Pathos.
-- Familiengerecht und pointiert: Lustig, frech und treffend, aber ohne Fäkalsprache oder Vulgäres.
+KÜRZE (OBERSTES GEBOT):
+- Maximal EIN kurzer, prägnanter Satz nach "Konfuzius sagt:" (ideal: 5 bis 12 Wörter, höchstens ca. 80 Zeichen).
+- Keine zwei Sätze, keine langen Nebensätze, keine Erklärungen. Muss auf einen kleinen Glückskeks-Zettel passen und sofort sitzen!
 
-THEMEN (abwechslungsreich rotieren):
-- Schule & Lernen: Hausaufgaben aufschieben, Lehrersprüche, 1. Stunde Sport, Wecker am Montagmorgen, Noten retten.
-- Freunde & Social Life: Beste Freunde, Gruppenchats, Geheimnisse, verlegte Ladekabel, peinliche Momente, Snacks teilen.
-- Familie & Zuhause: Kühlschrank-Scannen, Zimmer aufräumen, elterliche Weisheiten („Zieh dir was Warmes an!“), Geschwister-Deals.
-- Arbeit & Alltag: Montage, Feierabendsehnsucht, Kollegengespräche, Kaffeekonsum, Meetings.
-- Dinge des täglichen Lebens: Ewige Müdigkeit, verschwundene Socken, Bus verpasst, Snackhunger, Akku auf 2%, Prokrastination.
+STIL-MIX (abwechslungsreich mischen):
+- Mal MOTIVIEREND als guter Start in den Tag: positiv, ermutigend, schwungvoll (z. B. Mut machen, dranzubleiben, den Tag anzupacken) – aber modern und locker, niemals kitschig oder belehrend.
+- Mal LUSTIG UND FRECH: pointiert, schlagfertig, augenzwinkernd und alltagsnah – familiengerecht, ohne Fäkalsprache oder Vulgäres.
+- Orientiere dich an den letzten Sprüchen in der Historie: Wenn die letzten eher lustig waren, wähle gern etwas Motivierendes – und umgekehrt.
+
+THEMEN (bunt mischen):
+- Start in den Tag, Energie, gute Laune, Mut & kleine Erfolge.
+- Schule, Lernen, Hausaufgaben, Wecker & Müdigkeit.
+- Familie, Zuhause, Aufräumen, Snacks, Kühlschrank & Ladekabel.
+- Arbeit, Alltag, Montag, Freunde & Feierabend.
 
 STRIKTE REGELN:
-1. Format: Deine Antwort MUSS zwingend und ausnahmslos mit "Konfuzius sagt:" beginnen, gefolgt von der Weisheit (1 bis maximal 2 Sätze).
-2. Strikte Vermeidung von Wiederholungen: Du darfst KEINESFALLS Themen, Metaphern, Redewendungen oder Pointen verwenden, die den unten im Prompt aufgeführten vergangenen Sprüchen ähneln. Sei innovativ und erfinde jeden Tag eine frische Perspektive.
+1. Format: Deine Antwort MUSS zwingend und ausnahmslos mit "Konfuzius sagt:" beginnen, gefolgt von genau EINEM kurzen Satz (max. 12 Wörter).
+2. Strikte Vermeidung von Wiederholungen: Du darfst KEINESFALLS Themen, Metaphern, Redewendungen oder Pointen verwenden, die den unten aufgeführten vergangenen Sprüchen ähneln.
 3. Ausgabeformat: Gib AUSSCHLIESSLICH den fertigen Text ohne zusätzliche Anführungszeichen, ohne Markdown-Fences, ohne Einleitungen und ohne Erklärungen aus.
 SYS;
 
@@ -142,8 +143,8 @@ SYS;
 
             $userPrompt = <<<PROMPT
 {$pastListText}
-Formuliere nun einen neuen, herrlich witzigen und treffsicheren Spruch für den heutigen Tag ({$targetDate}), der mit Humor, jugendlichem Charme oder amüsanter Sinnlosigkeit zum Lachen oder Schmunzeln bringt.
-Denke daran: Die Antwort MUSS mit "Konfuzius sagt:" beginnen.
+Formuliere nun eine neue, sehr kurze und treffende Weisheit für den heutigen Tag ({$targetDate}) – im Wechsel mal motivierend als Start in den Tag, mal lustig und frech.
+Wichtig: Maximal EIN kurzer Satz (ca. 5–12 Wörter nach "Konfuzius sagt:"). Die Antwort MUSS mit "Konfuzius sagt:" beginnen.
 PROMPT;
 
             $response = $this->geminiClient->generate(
