@@ -393,7 +393,8 @@ if ($tab === 'dynamic') {
                     <canvas id="dynamicPriceChart"
                             data-labels="<?= htmlspecialchars(json_encode($chart['labels']), ENT_QUOTES, 'UTF-8') ?>"
                             data-dynamic="<?= htmlspecialchars(json_encode($chart['dynamic_ct']), ENT_QUOTES, 'UTF-8') ?>"
-                            data-fixed="<?= htmlspecialchars(json_encode($chart['fixed_ct']), ENT_QUOTES, 'UTF-8') ?>">
+                            data-fixed="<?= htmlspecialchars(json_encode($chart['fixed_ct']), ENT_QUOTES, 'UTF-8') ?>"
+                            data-grid-import="<?= htmlspecialchars(json_encode($chart['grid_import_kwh'] ?? []), ENT_QUOTES, 'UTF-8') ?>">
                     </canvas>
                 </div>
                 <?php if ($energy['coverage_pct'] < 99.0): ?>

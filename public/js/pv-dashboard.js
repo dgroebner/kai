@@ -523,6 +523,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const labels = JSON.parse(dynCanvas.dataset.labels || '[]');
             const dynamicData = JSON.parse(dynCanvas.dataset.dynamic || '[]');
             const fixedData = JSON.parse(dynCanvas.dataset.fixed || '[]');
+            const gridImportData = JSON.parse(dynCanvas.dataset.gridImport || '[]');
 
             new Chart(dynCanvas.getContext('2d'), {
                 type: 'line',
@@ -532,6 +533,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         {
                             label: 'Dynamischer Tarif (ct/kWh)',
                             data: dynamicData,
+                            yAxisID: 'y',
                             borderColor: '#10b981',
                             backgroundColor: 'rgba(16, 185, 129, 0.12)',
                             borderWidth: 2,
@@ -543,6 +545,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         {
                             label: 'Festtarif (ct/kWh)',
                             data: fixedData,
+                            yAxisID: 'y',
                             borderColor: '#ef4444',
                             backgroundColor: 'transparent',
                             borderWidth: 2,
@@ -550,6 +553,18 @@ document.addEventListener("DOMContentLoaded", function () {
                             pointRadius: 0,
                             tension: 0,
                             fill: false
+                        },
+                        {
+                            label: 'Netzbezug (kWh)',
+                            data: gridImportData,
+                            yAxisID: 'y1',
+                            borderColor: '#38bdf8',
+                            backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                            borderWidth: 1.8,
+                            pointRadius: labels.length <= 48 ? 2 : 0,
+                            tension: 0.2,
+                            fill: true,
+                            spanGaps: true
                         }
                     ]
                 },
@@ -580,6 +595,15 @@ document.addEventListener("DOMContentLoaded", function () {
                             title: {display: true, text: 'Preis (ct/kWh brutto)', color: '#94a3b8'},
                             ticks: {color: '#94a3b8'},
                             grid: {color: 'rgba(255, 255, 255, 0.05)'}
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            min: 0,
+                            title: {display: true, text: 'Netzbezug (kWh)', color: '#38bdf8'},
+                            ticks: {color: '#38bdf8'},
+                            grid: {drawOnChartArea: false}
                         }
                     }
                 }

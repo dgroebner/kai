@@ -607,10 +607,10 @@ class DynamicTariffService
     }
 
     /**
-     * Erzeugt die Chart-Datenreihen für den Preisverlauf (in ct/kWh).
+     * Erzeugt die Chart-Datenreihen für den Preisverlauf (in ct/kWh) und den Netzbezug (in kWh).
      *
      * @param array<string, array<string, mixed>> $slots
-     * @return array{labels: string[], dynamic_ct: array<int, ?float>, fixed_ct: float[]}
+     * @return array{labels: string[], dynamic_ct: array<int, ?float>, fixed_ct: float[], grid_import_kwh: float[]}
      */
     private function buildPriceChartSeries(array $slots, string $period, float $fixedPriceKwh): array
     {
@@ -618,14 +618,21 @@ class DynamicTariffService
         $labels = [];
         $dynamicCt = [];
         $fixedSeries = [];
+        $gridImportSeries = [];
 
         if ($period === 'day') {
             foreach ($slots as $slot) {
                 $labels[] = $slot['time'];
                 $dynamicCt[] = $slot['dynamic_price_kwh'] !== null ? round((float)$slot['dynamic_price_kwh'] * 100.0, 2) : null;
                 $fixedSeries[] = $fixedCt;
+                $gridImportSeries[] = round((float)$slot['grid_import_kwh'], 3);
             }
-            return ['labels' => $labels, 'dynamic_ct' => $dynamicCt, 'fixed_ct' => $fixedSeries];
+            return [
+                'labels' => $labels,
+                'dynamic_ct' => $dynamicCt,
+                'fixed_ct' => $fixedSeries,
+                'grid_import_kwh' => $gridImportSeries,
+            ];
         }
 
         if ($period === 'week') {
@@ -639,19 +646,27 @@ class DynamicTariffService
                         'label' => ($weekdays[$dt->format('N')] ?? '') . ' ' . $dt->format('H:00'),
                         'sum' => 0.0,
                         'cnt' => 0,
+                        'grid_kwh' => 0.0,
                     ];
                 }
                 if ($slot['dynamic_price_kwh'] !== null) {
                     $hourly[$hourKey]['sum'] += (float)$slot['dynamic_price_kwh'] * 100.0;
                     $hourly[$hourKey]['cnt']++;
                 }
+                $hourly[$hourKey]['grid_kwh'] += (float)$slot['grid_import_kwh'];
             }
             foreach ($hourly as $item) {
                 $labels[] = $item['label'];
                 $dynamicCt[] = $item['cnt'] > 0 ? round($item['sum'] / $item['cnt'], 2) : null;
                 $fixedSeries[] = $fixedCt;
+                $gridImportSeries[] = round($item['grid_kwh'], 3);
             }
-            return ['labels' => $labels, 'dynamic_ct' => $dynamicCt, 'fixed_ct' => $fixedSeries];
+            return [
+                'labels' => $labels,
+                'dynamic_ct' => $dynamicCt,
+                'fixed_ct' => $fixedSeries,
+                'grid_import_kwh' => $gridImportSeries,
+            ];
         }
 
         if ($period === 'month') {
@@ -659,19 +674,26 @@ class DynamicTariffService
             foreach ($slots as $slot) {
                 $d = $slot['date'];
                 if (!isset($daily[$d])) {
-                    $daily[$d] = ['label' => date('d.m.', strtotime($d)), 'sum' => 0.0, 'cnt' => 0];
+                    $daily[$d] = ['label' => date('d.m.', strtotime($d)), 'sum' => 0.0, 'cnt' => 0, 'grid_kwh' => 0.0];
                 }
                 if ($slot['dynamic_price_kwh'] !== null) {
                     $daily[$d]['sum'] += (float)$slot['dynamic_price_kwh'] * 100.0;
                     $daily[$d]['cnt']++;
                 }
+                $daily[$d]['grid_kwh'] += (float)$slot['grid_import_kwh'];
             }
             foreach ($daily as $item) {
                 $labels[] = $item['label'];
                 $dynamicCt[] = $item['cnt'] > 0 ? round($item['sum'] / $item['cnt'], 2) : null;
                 $fixedSeries[] = $fixedCt;
+                $gridImportSeries[] = round($item['grid_kwh'], 2);
             }
-            return ['labels' => $labels, 'dynamic_ct' => $dynamicCt, 'fixed_ct' => $fixedSeries];
+            return [
+                'labels' => $labels,
+                'dynamic_ct' => $dynamicCt,
+                'fixed_ct' => $fixedSeries,
+                'grid_import_kwh' => $gridImportSeries,
+            ];
         }
 
         // 'year': Wochenmittelwerte (KW 01..52/53)
@@ -680,19 +702,26 @@ class DynamicTariffService
             $ts = strtotime($slot['date']);
             $wkKey = date('o-W', $ts);
             if (!isset($weekly[$wkKey])) {
-                $weekly[$wkKey] = ['label' => 'KW ' . date('W', $ts), 'sum' => 0.0, 'cnt' => 0];
+                $weekly[$wkKey] = ['label' => 'KW ' . date('W', $ts), 'sum' => 0.0, 'cnt' => 0, 'grid_kwh' => 0.0];
             }
             if ($slot['dynamic_price_kwh'] !== null) {
                 $weekly[$wkKey]['sum'] += (float)$slot['dynamic_price_kwh'] * 100.0;
                 $weekly[$wkKey]['cnt']++;
             }
+            $weekly[$wkKey]['grid_kwh'] += (float)$slot['grid_import_kwh'];
         }
         foreach ($weekly as $item) {
             $labels[] = $item['label'];
             $dynamicCt[] = $item['cnt'] > 0 ? round($item['sum'] / $item['cnt'], 2) : null;
             $fixedSeries[] = $fixedCt;
+            $gridImportSeries[] = round($item['grid_kwh'], 2);
         }
 
-        return ['labels' => $labels, 'dynamic_ct' => $dynamicCt, 'fixed_ct' => $fixedSeries];
+        return [
+            'labels' => $labels,
+            'dynamic_ct' => $dynamicCt,
+            'fixed_ct' => $fixedSeries,
+            'grid_import_kwh' => $gridImportSeries,
+        ];
     }
 }
