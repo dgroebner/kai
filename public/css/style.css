@@ -14375,6 +14375,52 @@ body.wisdom-modal-open {
     object-fit: contain;
 }
 
+.dog-journal-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+}
+
+.dog-journal-label-row label {
+    margin-bottom: 0;
+}
+
+.dog-journal-ai-box {
+    margin-top: 0.65rem;
+    padding: 0.85rem;
+    border-radius: var(--border-radius);
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+}
+
+.dog-journal-ai-box.hidden,
+.dog-journal-ai-title.hidden {
+    display: none;
+}
+
+.dog-journal-ai-head {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.4rem;
+}
+
+.dog-journal-ai-title {
+    font-size: 0.9rem;
+    margin-bottom: 0.35rem;
+}
+
+.dog-journal-ai-content {
+    margin: 0 0 0.7rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
 .dog-food-item,
 .dog-insurance-item {
     padding: 0.95rem;

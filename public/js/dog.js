@@ -8,6 +8,7 @@
 
     const API_URL = 'api.php';
     let pendingJournalPhotoBase64 = '';
+    let pendingJournalAiSuggestion = null;
 
     function showToast(message, isError = false) {
         const el = document.getElementById('dog-toast');
@@ -550,6 +551,7 @@
             }
             pendingJournalPhotoBase64 = '';
             setJournalPhotoPreview('', false);
+            resetJournalAiSuggestion();
             openModal('dog-journal-modal');
             return;
         }
@@ -565,6 +567,7 @@
                 document.getElementById('journal-content').value = entry.content || '';
                 document.getElementById('journal-remove-photo').value = '0';
                 pendingJournalPhotoBase64 = '';
+                resetJournalAiSuggestion();
                 if (entry.photo_path && entry.id) {
                     setJournalPhotoPreview(`media.php?type=journal&id=${encodeURIComponent(String(entry.id))}`, true);
                 } else {
@@ -574,6 +577,92 @@
             } catch (_) {
                 showToast('Tagebuch-Eintrag konnte nicht geladen werden.', true);
             }
+            return;
+        }
+
+        // KI-Schreibhilfe für Tagebuch
+        const polishBtn = target.closest('.js-polish-journal-text');
+        if (polishBtn) {
+            const contentEl = document.getElementById('journal-content');
+            const titleEl = document.getElementById('journal-title');
+            const dateEl = document.getElementById('journal-date');
+            const moodEl = document.getElementById('journal-mood');
+            const statusEl = document.getElementById('journal-ai-status');
+            const boxEl = document.getElementById('journal-ai-suggestion-box');
+            const rawContent = contentEl ? contentEl.value.trim() : '';
+
+            if (!rawContent) {
+                showToast('Bitte gib zuerst Stichpunkte oder einen Text ein.', true);
+                contentEl?.focus();
+                return;
+            }
+
+            if (statusEl) {
+                statusEl.classList.remove('hidden', 'dog-ai-status--error');
+                statusEl.textContent = '⏳ KI formuliert deinen Text…';
+            }
+            boxEl?.classList.add('hidden');
+            polishBtn.setAttribute('disabled', 'disabled');
+
+            try {
+                const res = await KaiHttp.postJson(API_URL, {
+                    action: 'polish_journal_text',
+                    content: rawContent,
+                    title: titleEl ? titleEl.value.trim() : '',
+                    entry_date: dateEl ? dateEl.value : '',
+                    mood: moodEl ? moodEl.value : 'happy',
+                });
+
+                if (!res.success || !res.suggestion) {
+                    if (statusEl) {
+                        statusEl.classList.add('dog-ai-status--error');
+                        statusEl.textContent = res.message || 'Vorschlag konnte nicht erstellt werden.';
+                    }
+                    return;
+                }
+
+                pendingJournalAiSuggestion = res.suggestion;
+                statusEl?.classList.add('hidden');
+
+                const titleWrap = document.getElementById('journal-ai-title-wrap');
+                const titleText = document.getElementById('journal-ai-title-text');
+                const contentText = document.getElementById('journal-ai-content-text');
+                if (contentText) {
+                    contentText.textContent = res.suggestion.content || '';
+                }
+                if (titleWrap && titleText) {
+                    if (res.suggestion.title) {
+                        titleText.textContent = res.suggestion.title;
+                        titleWrap.classList.remove('hidden');
+                    } else {
+                        titleWrap.classList.add('hidden');
+                    }
+                }
+                boxEl?.classList.remove('hidden');
+            } finally {
+                polishBtn.removeAttribute('disabled');
+            }
+            return;
+        }
+
+        if (target.closest('.js-apply-journal-ai')) {
+            if (pendingJournalAiSuggestion) {
+                const contentEl = document.getElementById('journal-content');
+                const titleEl = document.getElementById('journal-title');
+                if (contentEl && pendingJournalAiSuggestion.content) {
+                    contentEl.value = pendingJournalAiSuggestion.content;
+                }
+                if (titleEl && pendingJournalAiSuggestion.title && !titleEl.value.trim()) {
+                    titleEl.value = pendingJournalAiSuggestion.title;
+                }
+                contentEl?.focus();
+            }
+            resetJournalAiSuggestion();
+            return;
+        }
+
+        if (target.closest('.js-dismiss-journal-ai')) {
+            resetJournalAiSuggestion();
             return;
         }
 
@@ -618,6 +707,17 @@
             openModal('dog-journal-lightbox');
         }
     });
+
+    function resetJournalAiSuggestion() {
+        pendingJournalAiSuggestion = null;
+        document.getElementById('journal-ai-suggestion-box')?.classList.add('hidden');
+        const statusEl = document.getElementById('journal-ai-status');
+        if (statusEl) {
+            statusEl.classList.add('hidden');
+            statusEl.classList.remove('dog-ai-status--error');
+            statusEl.textContent = '';
+        }
+    }
 
     function setJournalPhotoPreview(src, show) {
         const wrap = document.getElementById('journal-photo-preview-wrap');

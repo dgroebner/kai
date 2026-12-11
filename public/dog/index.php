@@ -1577,8 +1577,29 @@ if ($profile !== null && !empty($profile['vet_website'])) {
             </div>
 
             <div class="form-group">
-                <label for="journal-content">Was ist passiert? *</label>
-                <textarea id="journal-content" name="content" rows="4" class="form-control" required maxlength="4000" placeholder="Beschreibe den Moment…" data-read-interactive="1"></textarea>
+                <div class="dog-journal-label-row">
+                    <label for="journal-content">Was ist passiert? *</label>
+                    <button type="button" id="journal-ai-polish-btn" class="btn btn-sm btn-outline js-polish-journal-text" data-read-interactive="1">
+                        ✨ KI-Textvorschlag
+                    </button>
+                </div>
+                <textarea id="journal-content" name="content" rows="4" class="form-control" required maxlength="4000" placeholder="Stichpunkte oder Text eingeben (z. B. erstes kenenlernen beim züschter)…" data-read-interactive="1"></textarea>
+                <div id="journal-ai-status" class="dog-ai-status hidden"></div>
+                <div id="journal-ai-suggestion-box" class="dog-journal-ai-box hidden">
+                    <div class="dog-journal-ai-head">✨ KI-Formulierungsvorschlag</div>
+                    <div id="journal-ai-title-wrap" class="dog-journal-ai-title hidden">
+                        <strong>Überschrift:</strong> <span id="journal-ai-title-text"></span>
+                    </div>
+                    <p id="journal-ai-content-text" class="dog-journal-ai-content"></p>
+                    <div class="dog-inline-actions">
+                        <button type="button" class="btn btn-sm btn-primary js-apply-journal-ai" data-read-interactive="1">
+                            ✅ Vorschlag übernehmen
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline js-dismiss-journal-ai" data-read-interactive="1">
+                            ✕ Original behalten
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div class="form-group">

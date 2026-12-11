@@ -8,6 +8,7 @@ use Kai\Tools\Dog\DogRepository;
 use Kai\Tools\Dog\FeedingCalculatorService;
 use Kai\Tools\Dog\FoodLabelParserService;
 use Kai\Tools\Dog\FoodRepository;
+use Kai\Tools\Dog\JournalAiService;
 use Kai\Tools\Dog\JournalPhotoStorageService;
 use Kai\Tools\Dog\JournalRepository;
 use Kai\Tools\Dog\TaxTagStorageService;
@@ -55,6 +56,7 @@ $writeActions = [
 $journalActions = [
     'save_journal_entry',
     'delete_journal_entry',
+    'polish_journal_text',
 ];
 
 if (in_array($action, $writeActions, true)) {
@@ -459,6 +461,35 @@ try {
                 'success' => true,
                 'entry_id' => $savedId,
                 'message' => 'Moment im Tagebuch gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'polish_journal_text': {
+            $profile = $dogRepo->getPrimaryProfile();
+            $rawContent = trim((string)($input['content'] ?? ''));
+            if ($rawContent === '') {
+                Auth::sendJsonError(400, 'Bitte schreibe zuerst ein paar Stichpunkte oder einen Satz.');
+            }
+
+            $entryDate = trim((string)($input['entry_date'] ?? date('Y-m-d')));
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $entryDate) !== 1) {
+                $entryDate = date('Y-m-d');
+            }
+
+            $mood = trim((string)($input['mood'] ?? 'happy'));
+            $rawTitle = trim((string)($input['title'] ?? ''));
+
+            $aiService = new JournalAiService(null, $logger);
+            try {
+                $suggestion = $aiService->polishEntry($rawContent, $rawTitle, $entryDate, $mood, $profile);
+            } catch (\Exception $e) {
+                Auth::sendJsonError(422, $e->getMessage());
+            }
+
+            echo json_encode([
+                'success' => true,
+                'suggestion' => $suggestion,
             ]);
             break;
         }
