@@ -1698,7 +1698,7 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                         ✨ KI-Textvorschlag
                     </button>
                 </div>
-                <textarea id="journal-content" name="content" rows="4" class="form-control" required maxlength="4000" placeholder="Stichpunkte oder Text eingeben (z. B. erstes kenenlernen beim züschter)…" data-read-interactive="1"></textarea>
+                <textarea id="journal-content" name="content" rows="4" class="form-control" required maxlength="4000" placeholder="Stichpunkte oder Text eingeben (z. B. Erstes Kennenlernen beim Züchter)…" data-read-interactive="1"></textarea>
                 <div id="journal-ai-status" class="dog-ai-status hidden"></div>
                 <div id="journal-ai-suggestion-box" class="dog-journal-ai-box hidden">
                     <div class="dog-journal-ai-head">✨ KI-Formulierungsvorschlag</div>
