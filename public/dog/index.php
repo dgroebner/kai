@@ -283,19 +283,28 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <?php endif; ?>
                 </div>
                 <div class="dog-quick-actions">
-                    <?php if (!empty($profile['vet_phone'])): ?>
-                        <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['vet_phone']), ENT_QUOTES, 'UTF-8') ?>"
-                           class="btn btn-sm btn-outline">
-                            📞 Tierarzt
-                        </a>
-                    <?php endif; ?>
-                    <?php if ($vetWebsiteUrl !== ''): ?>
-                        <a href="<?= htmlspecialchars($vetWebsiteUrl, ENT_QUOTES, 'UTF-8') ?>"
-                           target="_blank"
-                           rel="noopener noreferrer"
-                           class="btn btn-sm btn-outline">
-                            🌐 Webseite
-                        </a>
+                    <?php if (!empty($profile['vet_phone']) || $vetWebsiteUrl !== ''): ?>
+                        <div class="dog-quick-action-group">
+                            <span class="dog-quick-action-label">Tierarzt:</span>
+                            <?php if (!empty($profile['vet_phone'])): ?>
+                                <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['vet_phone']), ENT_QUOTES, 'UTF-8') ?>"
+                                   class="btn btn-sm btn-outline dog-icon-btn"
+                                   title="Tierarzt anrufen"
+                                   aria-label="Tierarzt anrufen">
+                                    📞
+                                </a>
+                            <?php endif; ?>
+                            <?php if ($vetWebsiteUrl !== ''): ?>
+                                <a href="<?= htmlspecialchars($vetWebsiteUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="btn btn-sm btn-outline dog-icon-btn"
+                                   title="Tierarzt-Webseite öffnen"
+                                   aria-label="Tierarzt-Webseite öffnen">
+                                    🌐
+                                </a>
+                            <?php endif; ?>
+                        </div>
                     <?php endif; ?>
                     <?php if (!empty($profile['emergency_vet_phone'])): ?>
                         <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['emergency_vet_phone']), ENT_QUOTES, 'UTF-8') ?>"

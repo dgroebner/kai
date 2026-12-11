@@ -13986,8 +13986,29 @@ body.wisdom-modal-open {
 .dog-quick-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.5rem;
     margin-top: 0.5rem;
+}
+
+.dog-quick-action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.dog-quick-action-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-right: 0.1rem;
+}
+
+.dog-icon-btn {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+    min-width: 2.1rem;
+    justify-content: center;
 }
 
 .dog-mono {
