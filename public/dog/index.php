@@ -231,7 +231,88 @@ if ($profile !== null && !empty($profile['vet_website'])) {
             <?php endif; ?>
         </section>
     <?php else: ?>
-        <!-- 1. SCHNELLZUGRIFF / UNTERWEGS-KARTE -->
+        <!-- 1. TAGEBUCH-HIGHLIGHT GANZ OBEN -->
+        <?php $latestJournalEntry = $journalEntries[0] ?? null; ?>
+        <section class="card dog-journal-spotlight" aria-label="Letzter Tagebuch-Eintrag">
+            <div class="dog-journal-spotlight-head">
+                <div class="dog-quick-label">📖 Letzter Tagebuch-Moment</div>
+                <div class="dog-inline-actions">
+                    <button type="button" class="btn btn-sm btn-outline js-tab-btn js-scroll-to-tabs" data-tab="journal" data-read-interactive="1">
+                        📖 Alle Einträge (<?= count($journalEntries) ?>)
+                    </button>
+                    <?php if ($canWriteJournal): ?>
+                        <button type="button" class="btn btn-sm btn-primary js-open-journal-modal" data-read-interactive="1">
+                            ➕ Neuer Eintrag
+                        </button>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php if ($latestJournalEntry === null): ?>
+                <div class="dog-journal-spotlight-empty">
+                    <span class="text-muted">Noch kein Moment festgehalten – halte das erste schöne Erlebnis gemeinsam fest!</span>
+                </div>
+            <?php else: ?>
+                <?php
+                $latestMood = $journalMoodMeta[$latestJournalEntry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
+                $latestPhotos = $latestJournalEntry['photos'] ?? [];
+                $latestGalleryUrls = array_map(
+                    static fn(array $p): string => !empty($p['id'])
+                        ? 'media.php?type=journal&photo_id=' . (int)$p['id']
+                        : 'media.php?type=journal&id=' . (int)$latestJournalEntry['id'],
+                    $latestPhotos
+                );
+                $latestEntryAge = !empty($profile['birth_date'])
+                    ? $calculator->calculateAge((string)$profile['birth_date'], (string)$latestJournalEntry['entry_date'])
+                    : null;
+                ?>
+                <div class="dog-journal-spotlight-body">
+                    <?php if (!empty($latestGalleryUrls)): ?>
+                        <button type="button"
+                                class="dog-journal-spotlight-thumb-btn js-open-journal-photo"
+                                data-photo-url="<?= htmlspecialchars($latestGalleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
+                                data-photo-gallery="<?= htmlspecialchars(json_encode($latestGalleryUrls, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>"
+                                data-photo-index="0"
+                                data-photo-title="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: $latestMood['label']), ENT_QUOTES, 'UTF-8') ?>"
+                                data-read-interactive="1"
+                                aria-label="Foto vergrößern">
+                            <img src="<?= htmlspecialchars($latestGalleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
+                                 alt="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: 'Tagebuch-Foto'), ENT_QUOTES, 'UTF-8') ?>"
+                                 class="dog-journal-spotlight-thumb">
+                            <?php if (count($latestGalleryUrls) > 1): ?>
+                                <span class="dog-photo-count-badge">+<?= count($latestGalleryUrls) - 1 ?></span>
+                            <?php endif; ?>
+                        </button>
+                    <?php endif; ?>
+                    <div class="dog-journal-spotlight-text">
+                        <div class="dog-journal-spotlight-meta">
+                            <span class="dog-status-pill dog-status--neutral dog-nowrap">
+                                <?= $latestMood['icon'] ?> <?= htmlspecialchars($latestMood['label'], ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                            <span class="text-muted dog-small-meta dog-nowrap">
+                                <?= htmlspecialchars(formatGermanDate((string)$latestJournalEntry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                            <?php if ($latestEntryAge !== null && $latestEntryAge['days'] !== null): ?>
+                                <span class="text-muted dog-small-meta dog-nowrap">
+                                    🎂 <?= htmlspecialchars($latestEntryAge['label'], ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if (!empty($latestJournalEntry['author_name'])): ?>
+                                <span class="text-muted dog-small-meta dog-nowrap">
+                                    ✍️ <?= htmlspecialchars((string)$latestJournalEntry['author_name'], ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($latestJournalEntry['title'])): ?>
+                            <h3 class="dog-journal-spotlight-title"><?= htmlspecialchars((string)$latestJournalEntry['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                        <?php endif; ?>
+                        <p class="dog-journal-spotlight-content"><?= nl2br(htmlspecialchars((string)$latestJournalEntry['content'], ENT_QUOTES, 'UTF-8')) ?></p>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <!-- 1b. SCHNELLZUGRIFF / UNTERWEGS-KARTE -->
         <section class="dog-quick-grid" aria-label="Schnellzugriff Unterwegs-Karte">
             <!-- Digitale Steuermarke -->
             <div class="card dog-quick-card">
@@ -385,87 +466,6 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     </button>
                 </div>
             </div>
-        </section>
-
-        <!-- 1b. TAGEBUCH-HIGHLIGHT DIREKT UNTER DEN KPI-KARTEN -->
-        <?php $latestJournalEntry = $journalEntries[0] ?? null; ?>
-        <section class="card dog-journal-spotlight" aria-label="Letzter Tagebuch-Eintrag">
-            <div class="dog-journal-spotlight-head">
-                <div class="dog-quick-label">📖 Letzter Tagebuch-Moment</div>
-                <div class="dog-inline-actions">
-                    <button type="button" class="btn btn-sm btn-outline js-tab-btn js-scroll-to-tabs" data-tab="journal" data-read-interactive="1">
-                        📖 Alle Einträge (<?= count($journalEntries) ?>)
-                    </button>
-                    <?php if ($canWriteJournal): ?>
-                        <button type="button" class="btn btn-sm btn-primary js-open-journal-modal" data-read-interactive="1">
-                            ➕ Neuer Eintrag
-                        </button>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <?php if ($latestJournalEntry === null): ?>
-                <div class="dog-journal-spotlight-empty">
-                    <span class="text-muted">Noch kein Moment festgehalten – halte das erste schöne Erlebnis gemeinsam fest!</span>
-                </div>
-            <?php else: ?>
-                <?php
-                $latestMood = $journalMoodMeta[$latestJournalEntry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
-                $latestPhotos = $latestJournalEntry['photos'] ?? [];
-                $latestGalleryUrls = array_map(
-                    static fn(array $p): string => !empty($p['id'])
-                        ? 'media.php?type=journal&photo_id=' . (int)$p['id']
-                        : 'media.php?type=journal&id=' . (int)$latestJournalEntry['id'],
-                    $latestPhotos
-                );
-                $latestEntryAge = !empty($profile['birth_date'])
-                    ? $calculator->calculateAge((string)$profile['birth_date'], (string)$latestJournalEntry['entry_date'])
-                    : null;
-                ?>
-                <div class="dog-journal-spotlight-body">
-                    <?php if (!empty($latestGalleryUrls)): ?>
-                        <button type="button"
-                                class="dog-journal-spotlight-thumb-btn js-open-journal-photo"
-                                data-photo-url="<?= htmlspecialchars($latestGalleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
-                                data-photo-gallery="<?= htmlspecialchars(json_encode($latestGalleryUrls, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>"
-                                data-photo-index="0"
-                                data-photo-title="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: $latestMood['label']), ENT_QUOTES, 'UTF-8') ?>"
-                                data-read-interactive="1"
-                                aria-label="Foto vergrößern">
-                            <img src="<?= htmlspecialchars($latestGalleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
-                                 alt="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: 'Tagebuch-Foto'), ENT_QUOTES, 'UTF-8') ?>"
-                                 class="dog-journal-spotlight-thumb">
-                            <?php if (count($latestGalleryUrls) > 1): ?>
-                                <span class="dog-photo-count-badge">+<?= count($latestGalleryUrls) - 1 ?></span>
-                            <?php endif; ?>
-                        </button>
-                    <?php endif; ?>
-                    <div class="dog-journal-spotlight-text">
-                        <div class="dog-journal-spotlight-meta">
-                            <span class="dog-status-pill dog-status--neutral dog-nowrap">
-                                <?= $latestMood['icon'] ?> <?= htmlspecialchars($latestMood['label'], ENT_QUOTES, 'UTF-8') ?>
-                            </span>
-                            <span class="text-muted dog-small-meta dog-nowrap">
-                                <?= htmlspecialchars(formatGermanDate((string)$latestJournalEntry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
-                            </span>
-                            <?php if ($latestEntryAge !== null && $latestEntryAge['days'] !== null): ?>
-                                <span class="text-muted dog-small-meta dog-nowrap">
-                                    🎂 <?= htmlspecialchars($latestEntryAge['label'], ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                            <?php endif; ?>
-                            <?php if (!empty($latestJournalEntry['author_name'])): ?>
-                                <span class="text-muted dog-small-meta dog-nowrap">
-                                    ✍️ <?= htmlspecialchars((string)$latestJournalEntry['author_name'], ENT_QUOTES, 'UTF-8') ?>
-                                </span>
-                            <?php endif; ?>
-                        </div>
-                        <?php if (!empty($latestJournalEntry['title'])): ?>
-                            <h3 class="dog-journal-spotlight-title"><?= htmlspecialchars((string)$latestJournalEntry['title'], ENT_QUOTES, 'UTF-8') ?></h3>
-                        <?php endif; ?>
-                        <p class="dog-journal-spotlight-content"><?= nl2br(htmlspecialchars((string)$latestJournalEntry['content'], ENT_QUOTES, 'UTF-8')) ?></p>
-                    </div>
-                </div>
-            <?php endif; ?>
         </section>
 
         <!-- 2. PROMINENTER FÜTTERUNGS-RECHNER (WELPEN-FOKUS) -->
