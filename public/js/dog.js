@@ -290,6 +290,9 @@
                 document.querySelectorAll('.dog-tab-panel').forEach((p) => {
                     p.classList.toggle('is-active', p.getAttribute('data-tab-panel') === tabName);
                 });
+                if (tabBtn.classList.contains('js-scroll-to-tabs')) {
+                    document.querySelector('.dog-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
             }
             return;
         }

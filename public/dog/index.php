@@ -387,6 +387,66 @@ if ($profile !== null && !empty($profile['vet_website'])) {
             </div>
         </section>
 
+        <!-- 1b. TAGEBUCH-HIGHLIGHT DIREKT UNTER DEN KPI-KARTEN -->
+        <?php $latestJournalEntry = $journalEntries[0] ?? null; ?>
+        <section class="card dog-journal-spotlight" aria-label="Letzter Tagebuch-Eintrag">
+            <div class="dog-journal-spotlight-head">
+                <div class="dog-quick-label">📖 Letzter Tagebuch-Moment</div>
+                <div class="dog-inline-actions">
+                    <button type="button" class="btn btn-sm btn-outline js-tab-btn js-scroll-to-tabs" data-tab="journal" data-read-interactive="1">
+                        📖 Alle Einträge (<?= count($journalEntries) ?>)
+                    </button>
+                    <?php if ($canWriteJournal): ?>
+                        <button type="button" class="btn btn-sm btn-primary js-open-journal-modal" data-read-interactive="1">
+                            ➕ Neuer Eintrag
+                        </button>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php if ($latestJournalEntry === null): ?>
+                <div class="dog-journal-spotlight-empty">
+                    <span class="text-muted">Noch kein Moment festgehalten – halte das erste schöne Erlebnis gemeinsam fest!</span>
+                </div>
+            <?php else: ?>
+                <?php
+                $latestMood = $journalMoodMeta[$latestJournalEntry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
+                $latestHasPhoto = !empty($latestJournalEntry['photo_path']);
+                ?>
+                <div class="dog-journal-spotlight-body">
+                    <?php if ($latestHasPhoto): ?>
+                        <button type="button"
+                                class="dog-journal-spotlight-thumb-btn js-open-journal-photo"
+                                data-photo-url="media.php?type=journal&amp;id=<?= (int)$latestJournalEntry['id'] ?>"
+                                data-photo-title="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: $latestMood['label']), ENT_QUOTES, 'UTF-8') ?>"
+                                data-read-interactive="1"
+                                aria-label="Foto vergrößern">
+                            <img src="media.php?type=journal&amp;id=<?= (int)$latestJournalEntry['id'] ?>"
+                                 alt="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: 'Tagebuch-Foto'), ENT_QUOTES, 'UTF-8') ?>"
+                                 class="dog-journal-spotlight-thumb">
+                        </button>
+                    <?php endif; ?>
+                    <div class="dog-journal-spotlight-text">
+                        <div class="dog-journal-spotlight-meta">
+                            <span class="dog-status-pill dog-status--neutral">
+                                <?= $latestMood['icon'] ?> <?= htmlspecialchars($latestMood['label'], ENT_QUOTES, 'UTF-8') ?>
+                            </span>
+                            <span class="text-muted dog-small-meta">
+                                <?= htmlspecialchars(formatGermanDate((string)$latestJournalEntry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
+                                <?php if (!empty($latestJournalEntry['author_name'])): ?>
+                                    &bull; ✍️ <?= htmlspecialchars((string)$latestJournalEntry['author_name'], ENT_QUOTES, 'UTF-8') ?>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                        <?php if (!empty($latestJournalEntry['title'])): ?>
+                            <h3 class="dog-journal-spotlight-title"><?= htmlspecialchars((string)$latestJournalEntry['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                        <?php endif; ?>
+                        <p class="dog-journal-spotlight-content"><?= nl2br(htmlspecialchars((string)$latestJournalEntry['content'], ENT_QUOTES, 'UTF-8')) ?></p>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </section>
+
         <!-- 2. PROMINENTER FÜTTERUNGS-RECHNER (WELPEN-FOKUS) -->
         <section class="card dog-feeding-hero" id="dog-feeding-card">
             <div class="dog-section-head">
