@@ -129,6 +129,13 @@ function formatRationRange(?float $min, ?float $max, string $unit): string
 $dogName = $profile !== null ? (string)$profile['name'] : 'Mein Hund';
 $hasTaxTagImage = $profile !== null && !empty($profile['tax_tag_image_path']);
 $taxTagStatus = $calculator->calculateTaxTagStatus($profile);
+$vetWebsiteUrl = '';
+if ($profile !== null && !empty($profile['vet_website'])) {
+    $rawUrl = trim((string)$profile['vet_website']);
+    if (preg_match('#^https?://#i', $rawUrl) === 1 && filter_var($rawUrl, FILTER_VALIDATE_URL) !== false) {
+        $vetWebsiteUrl = $rawUrl;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -280,6 +287,14 @@ $taxTagStatus = $calculator->calculateTaxTagStatus($profile);
                         <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['vet_phone']), ENT_QUOTES, 'UTF-8') ?>"
                            class="btn btn-sm btn-outline">
                             📞 Tierarzt
+                        </a>
+                    <?php endif; ?>
+                    <?php if ($vetWebsiteUrl !== ''): ?>
+                        <a href="<?= htmlspecialchars($vetWebsiteUrl, ENT_QUOTES, 'UTF-8') ?>"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="btn btn-sm btn-outline">
+                            🌐 Webseite
                         </a>
                     <?php endif; ?>
                     <?php if (!empty($profile['emergency_vet_phone'])): ?>
@@ -820,6 +835,9 @@ $taxTagStatus = $calculator->calculateTaxTagStatus($profile);
                         <div><dt>Mikrochip</dt><dd class="dog-mono"><?= htmlspecialchars((string)($profile['microchip_number'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>TASSO / Findefix</dt><dd><?= htmlspecialchars(trim(($profile['tasso_number'] ?: '') . ' / ' . ($profile['findefix_number'] ?: ''), ' /') ?: '—', ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>Haustierarzt</dt><dd><?= htmlspecialchars((string)($profile['vet_name'] ?: '—'), ENT_QUOTES, 'UTF-8') ?><?php if (!empty($profile['vet_phone'])): ?> (<a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['vet_phone']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$profile['vet_phone'], ENT_QUOTES, 'UTF-8') ?></a>)<?php endif; ?></dd></div>
+                        <?php if ($vetWebsiteUrl !== ''): ?>
+                            <div><dt>Tierarzt-Webseite</dt><dd><a href="<?= htmlspecialchars($vetWebsiteUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer"><?= htmlspecialchars(preg_replace('#^https?://#i', '', rtrim($vetWebsiteUrl, '/')), ENT_QUOTES, 'UTF-8') ?> ↗</a></dd></div>
+                        <?php endif; ?>
                         <div><dt>Notdienst / Klinik</dt><dd><?= htmlspecialchars((string)($profile['emergency_vet_name'] ?: '—'), ENT_QUOTES, 'UTF-8') ?><?php if (!empty($profile['emergency_vet_phone'])): ?> (<a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['emergency_vet_phone']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$profile['emergency_vet_phone'], ENT_QUOTES, 'UTF-8') ?></a>)<?php endif; ?></dd></div>
                         <div><dt>Sitter / Notfall</dt><dd><?= htmlspecialchars((string)($profile['sitter_name'] ?: '—'), ENT_QUOTES, 'UTF-8') ?><?php if (!empty($profile['sitter_phone'])): ?> (<a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['sitter_phone']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$profile['sitter_phone'], ENT_QUOTES, 'UTF-8') ?></a>)<?php endif; ?></dd></div>
                     </dl>
@@ -958,9 +976,13 @@ $taxTagStatus = $calculator->calculateTaxTagStatus($profile);
                     <label for="prof-vet-phone">Telefon Haustierarzt</label>
                     <input type="tel" id="prof-vet-phone" name="vet_phone" class="form-control" value="<?= htmlspecialchars((string)($profile['vet_phone'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 </div>
-                <div class="form-group dog-col-span-2">
+                <div class="form-group">
                     <label for="prof-vet-addr">Adresse Haustierarzt</label>
                     <input type="text" id="prof-vet-addr" name="vet_address" class="form-control" value="<?= htmlspecialchars((string)($profile['vet_address'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+                <div class="form-group">
+                    <label for="prof-vet-website">Webseite Haustierarzt (Öffnungszeiten / Termine)</label>
+                    <input type="url" id="prof-vet-website" name="vet_website" class="form-control" placeholder="https://tierarzt-holzhausen.de/" value="<?= htmlspecialchars((string)($profile['vet_website'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-group">
                     <label for="prof-evet-name">Tierklinik / Notdienst</label>

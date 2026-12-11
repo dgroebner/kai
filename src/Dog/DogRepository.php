@@ -74,6 +74,7 @@ class DogRepository
             ':vet_name' => $this->nullableString($data['vet_name'] ?? null, 150),
             ':vet_phone' => $this->nullableString($data['vet_phone'] ?? null, 64),
             ':vet_address' => $this->nullableString($data['vet_address'] ?? null, 255),
+            ':vet_website' => $this->nullableUrl($data['vet_website'] ?? null, 255),
             ':emergency_vet_name' => $this->nullableString($data['emergency_vet_name'] ?? null, 150),
             ':emergency_vet_phone' => $this->nullableString($data['emergency_vet_phone'] ?? null, 64),
             ':sitter_name' => $this->nullableString($data['sitter_name'] ?? null, 150),
@@ -102,6 +103,7 @@ class DogRepository
                 vet_name = :vet_name,
                 vet_phone = :vet_phone,
                 vet_address = :vet_address,
+                vet_website = :vet_website,
                 emergency_vet_name = :emergency_vet_name,
                 emergency_vet_phone = :emergency_vet_phone,
                 sitter_name = :sitter_name,
@@ -121,7 +123,7 @@ class DogRepository
             name, breed, birth_date, gender, neutered, coat_color,
             microchip_number, tasso_number, findefix_number,
             tax_tag_number, tax_tag_municipality, tax_tag_issued_at,
-            vet_name, vet_phone, vet_address,
+            vet_name, vet_phone, vet_address, vet_website,
             emergency_vet_name, emergency_vet_phone,
             sitter_name, sitter_phone, health_notes,
             expected_adult_weight_kg, meals_per_day, active_food_id
@@ -129,7 +131,7 @@ class DogRepository
             :name, :breed, :birth_date, :gender, :neutered, :coat_color,
             :microchip_number, :tasso_number, :findefix_number,
             :tax_tag_number, :tax_tag_municipality, :tax_tag_issued_at,
-            :vet_name, :vet_phone, :vet_address,
+            :vet_name, :vet_phone, :vet_address, :vet_website,
             :emergency_vet_name, :emergency_vet_phone,
             :sitter_name, :sitter_phone, :health_notes,
             :expected_adult_weight_kg, :meals_per_day, :active_food_id
@@ -532,6 +534,26 @@ class DogRepository
     {
         $str = trim((string)($value ?? ''));
         if ($str === '') {
+            return null;
+        }
+
+        return mb_substr($str, 0, $maxLength);
+    }
+
+    private function nullableUrl(mixed $value, int $maxLength): ?string
+    {
+        $str = trim((string)($value ?? ''));
+        if ($str === '') {
+            return null;
+        }
+        if (!preg_match('#^https?://#i', $str)) {
+            $str = 'https://' . $str;
+        }
+        if (filter_var($str, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+        $scheme = strtolower((string)parse_url($str, PHP_URL_SCHEME));
+        if (!in_array($scheme, ['http', 'https'], true)) {
             return null;
         }
 

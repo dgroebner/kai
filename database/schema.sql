@@ -1510,6 +1510,7 @@ CREATE TABLE IF NOT EXISTS `dog_profiles` (
     `vet_name` VARCHAR(150) NULL,
     `vet_phone` VARCHAR(64) NULL,
     `vet_address` VARCHAR(255) NULL,
+    `vet_website` VARCHAR(255) NULL,
     `emergency_vet_name` VARCHAR(150) NULL,
     `emergency_vet_phone` VARCHAR(64) NULL,
     `sitter_name` VARCHAR(150) NULL,
