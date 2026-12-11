@@ -985,11 +985,13 @@
         if (!(form instanceof HTMLFormElement)) {
             return;
         }
-        if (form.id && form.id.startsWith('dog-')) {
+        // Hinweis: form.getAttribute('id') statt form.id, da ein <input name="id"> im Formular form.id überschreibt!
+        const formId = form.getAttribute('id') || '';
+        if (formId.startsWith('dog-')) {
             e.preventDefault();
         }
 
-        if (form.id === 'dog-profile-form') {
+        if (formId === 'dog-profile-form') {
             e.preventDefault();
             const fd = new FormData(form);
             const payload = Object.fromEntries(fd.entries());
@@ -1005,7 +1007,7 @@
             return;
         }
 
-        if (form.id === 'dog-weight-form') {
+        if (formId === 'dog-weight-form') {
             e.preventDefault();
             const fd = new FormData(form);
             const res = await KaiHttp.postJson(API_URL, {
@@ -1022,7 +1024,7 @@
             return;
         }
 
-        if (form.id === 'dog-food-form') {
+        if (formId === 'dog-food-form') {
             e.preventDefault();
             const fd = new FormData(form);
             const rations = collectRationsFromEditor();
@@ -1047,7 +1049,7 @@
             return;
         }
 
-        if (form.id === 'dog-health-form') {
+        if (formId === 'dog-health-form') {
             e.preventDefault();
             const fd = new FormData(form);
             const payload = Object.fromEntries(fd.entries());
@@ -1062,7 +1064,7 @@
             return;
         }
 
-        if (form.id === 'dog-insurance-form') {
+        if (formId === 'dog-insurance-form') {
             e.preventDefault();
             const fd = new FormData(form);
             const payload = Object.fromEntries(fd.entries());
@@ -1077,7 +1079,7 @@
             return;
         }
 
-        if (form.id === 'dog-journal-form') {
+        if (formId === 'dog-journal-form') {
             e.preventDefault();
             const submitBtn = form.querySelector('button[type="submit"]');
             const origBtnText = submitBtn ? submitBtn.textContent : '';
