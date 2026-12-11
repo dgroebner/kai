@@ -412,6 +412,9 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                 <?php
                 $latestMood = $journalMoodMeta[$latestJournalEntry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
                 $latestHasPhoto = !empty($latestJournalEntry['photo_path']);
+                $latestEntryAge = !empty($profile['birth_date'])
+                    ? $calculator->calculateAge((string)$profile['birth_date'], (string)$latestJournalEntry['entry_date'])
+                    : null;
                 ?>
                 <div class="dog-journal-spotlight-body">
                     <?php if ($latestHasPhoto): ?>
@@ -433,6 +436,9 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                             </span>
                             <span class="text-muted dog-small-meta">
                                 <?= htmlspecialchars(formatGermanDate((string)$latestJournalEntry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
+                                <?php if ($latestEntryAge !== null && $latestEntryAge['days'] !== null): ?>
+                                    &bull; 🎂 <?= htmlspecialchars($latestEntryAge['label'], ENT_QUOTES, 'UTF-8') ?>
+                                <?php endif; ?>
                                 <?php if (!empty($latestJournalEntry['author_name'])): ?>
                                     &bull; ✍️ <?= htmlspecialchars((string)$latestJournalEntry['author_name'], ENT_QUOTES, 'UTF-8') ?>
                                 <?php endif; ?>
@@ -1088,6 +1094,9 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                             <?php
                             $moodInfo = $journalMoodMeta[$entry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
                             $hasPhoto = !empty($entry['photo_path']);
+                            $entryAge = !empty($profile['birth_date'])
+                                ? $calculator->calculateAge((string)$profile['birth_date'], (string)$entry['entry_date'])
+                                : null;
                             ?>
                             <article class="dog-journal-card">
                                 <?php if ($hasPhoto): ?>
@@ -1111,6 +1120,9 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                                         </span>
                                         <span class="text-muted dog-small-meta">
                                             <?= htmlspecialchars(formatGermanDate((string)$entry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
+                                            <?php if ($entryAge !== null && $entryAge['days'] !== null): ?>
+                                                &bull; 🎂 <?= htmlspecialchars($entryAge['label'], ENT_QUOTES, 'UTF-8') ?>
+                                            <?php endif; ?>
                                         </span>
                                     </div>
 

@@ -14,11 +14,12 @@ use Throwable;
 class FeedingCalculatorService
 {
     /**
-     * Berechnet das aktuelle Alter in Tagen, Wochen und Monaten anhand des Geburtsdatums.
+     * Berechnet das Alter in Tagen, Wochen und Monaten anhand des Geburtsdatums
+     * bezogen auf ein optionales Stichtagsdatum (Standard: heute).
      *
      * @return array{days: int|null, weeks: int|null, months: float|null, label: string}
      */
-    public function calculateAge(?string $birthDate): array
+    public function calculateAge(?string $birthDate, ?string $referenceDate = null): array
     {
         if ($birthDate === null || trim($birthDate) === '') {
             return [
@@ -31,17 +32,19 @@ class FeedingCalculatorService
 
         try {
             $dob = new DateTimeImmutable($birthDate);
-            $today = new DateTimeImmutable('today');
-            if ($dob > $today) {
+            $ref = ($referenceDate !== null && trim($referenceDate) !== '')
+                ? new DateTimeImmutable($referenceDate)
+                : new DateTimeImmutable('today');
+            if ($dob > $ref) {
                 return [
                     'days' => 0,
                     'weeks' => 0,
                     'months' => 0.0,
-                    'label' => 'Noch nicht geboren',
+                    'label' => 'Vor Geburt',
                 ];
             }
 
-            $days = (int)$dob->diff($today)->days;
+            $days = (int)$dob->diff($ref)->days;
             $weeks = (int)floor($days / 7);
             $months = round($days / 30.4375, 1);
 
