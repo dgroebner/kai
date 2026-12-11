@@ -179,6 +179,7 @@ Die folgenden domainübergreifenden Zugriffe sind bewusst gesetzt und dokumentie
 | `Kassenbon\ReceiptQueryRepository` | `vehicle_charges` (Car) | Ermöglicht die Anzeige und Verlinkung zugeordneter Ladevorgänge in der E-Bon-Detailansicht. |
 | `Kassenbon\ReceiptRepository` | `bank_contracts` (Bank) | Ermöglicht die automatische Zuordnung von Rechnungen/Belegen zu bestehenden Verträgen anhand Mandatsreferenz oder Partner. |
 | `Bank\BankContractRepository` | `kb_receipts` (Kassenbon) | Ermöglicht die Anzeige und Verlinkung der jeweils letzten bzw. offenen Rechnungen in der Vertragsübersicht. |
+| `Dog\DogRepository` | `bank_contracts` (Bank) | Ermöglicht die optionale Verknüpfung von Hunde-Versicherungspolicen mit laufenden Verträgen der Domäne Bank. |
 
 | `Assistant\AssistantService` | `PVCharge\*`, `Car\*`, `Einkaufsliste\*`, `Weather\*`, `School\*` | Orchestrator: verarbeitet Sprach- und Smart-Home-Befehle von Home Assistant / Google Assistant. Alle Abhängigkeiten werden per Konstruktor injiziert. |
 | `System\BriefingService` | `Weather\*`, `School\*`, `PVCharge\*`, `Car\*`, `Einkaufsliste\*`, `Calendar\*`, `Bank\*`, `Transit\*` | Orchestrator: Aggregiert Statuskacheln für das Daily Briefing Popup beim App-Start. Alle Abhängigkeiten werden per Konstruktor injiziert. |
@@ -194,6 +195,7 @@ Rückwärts- oder Zirkelbezüge sind unzulässig.
 | Bank | `Kai\Tools\Bank\` | `src/Bank/` (inkl. `Parser/`) | `public/bank/` |
 | Calendar | `Kai\Tools\Calendar\` | `src/Calendar/` | `public/calendar/` |
 | Car | `Kai\Tools\Car\` | `src/Car/` | `public/car/` |
+| Dog | `Kai\Tools\Dog\` | `src/Dog/` | `public/dog/` |
 | Einkaufsliste | `Kai\Tools\Einkaufsliste\` | `src/Einkaufsliste/` | `public/einkaufsliste/` |
 | Gamification | `Kai\Tools\Gamification\` | `src/Gamification/` | `public/gamification/` |
 | Kassenbon | `Kai\Tools\Kassenbon\` | `src/Kassenbon/` | `public/kassenbon/` |

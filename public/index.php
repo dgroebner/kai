@@ -184,6 +184,13 @@ if (!empty($dailyWisdom)) {
                 </a>
             <?php endif; ?>
 
+            <?php if (Auth::hasPermission('dog_read')): ?>
+                <a href="dog/index.php" class="card tool-card">
+                    <span class="tool-card-icon">🐾</span>
+                    <span class="tool-card-title">Hund</span>
+                </a>
+            <?php endif; ?>
+
             <?php if (Auth::hasPermission('gamification_read')): ?>
                 <a href="gamification/index.php" class="card tool-card">
                     <span class="tool-card-icon">🏆</span>

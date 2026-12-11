@@ -1,0 +1,397 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../bootstrap.php';
+
+use Kai\Tools\Dog\DogRepository;
+use Kai\Tools\Dog\FeedingCalculatorService;
+use Kai\Tools\Dog\FoodLabelParserService;
+use Kai\Tools\Dog\FoodRepository;
+use Kai\Tools\Dog\TaxTagStorageService;
+use Kai\Tools\Shared\Log\ActivityLogger;
+use Kai\Tools\Shared\Log\Logger;
+use Kai\Tools\Shared\Security\Auth;
+
+header('Content-Type: application/json; charset=utf-8');
+
+// 1. Auth-Check — immer zuerst
+Auth::requireApi('dog_read');
+
+// 2. HTTP-Methoden-Check
+Auth::requireMethod('POST');
+
+// 3. Input validieren & CSRF-Token prüfen
+$input = json_decode((string)file_get_contents('php://input'), true);
+if (!is_array($input)) {
+    Auth::sendJsonError(400, 'Ungültige Anfrage');
+}
+Auth::requireCsrfToken($input);
+
+$action = trim((string)($input['action'] ?? ''));
+if ($action === '') {
+    Auth::sendJsonError(400, 'Keine Aktion angegeben');
+}
+
+$writeActions = [
+    'save_profile',
+    'upload_tax_tag',
+    'delete_tax_tag',
+    'add_weight',
+    'delete_weight',
+    'update_feeding_settings',
+    'save_food',
+    'delete_food',
+    'parse_food_label',
+    'save_health_event',
+    'delete_health_event',
+    'save_insurance',
+    'delete_insurance',
+];
+
+if (in_array($action, $writeActions, true)) {
+    Auth::requireApi('dog_write');
+}
+
+$logger = new Logger();
+$dogRepo = new DogRepository();
+$foodRepo = new FoodRepository();
+$calculator = new FeedingCalculatorService();
+
+try {
+    switch ($action) {
+        case 'save_profile': {
+            $name = trim((string)($input['name'] ?? ''));
+            if ($name === '') {
+                Auth::sendJsonError(400, 'Bitte gib einen Namen für den Hund ein.');
+            }
+
+            $existing = $dogRepo->getPrimaryProfile();
+            $existingId = $existing ? (int)$existing['id'] : null;
+
+            if ($existing !== null && !array_key_exists('active_food_id', $input)) {
+                $input['active_food_id'] = $existing['active_food_id'];
+            }
+            if ($existing !== null && !array_key_exists('meals_per_day', $input)) {
+                $input['meals_per_day'] = $existing['meals_per_day'];
+            }
+
+            $savedId = $dogRepo->saveProfile($input, $existingId);
+            (new ActivityLogger())->log('dog', 'Hundeprofil gespeichert: ' . $name);
+
+            echo json_encode([
+                'success' => true,
+                'dog_id' => $savedId,
+                'message' => 'Hundeprofil gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'upload_tax_tag': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(400, 'Bitte lege zuerst ein Hundeprofil an.');
+            }
+
+            $base64Data = trim((string)($input['base64_data'] ?? ''));
+            if ($base64Data === '') {
+                Auth::sendJsonError(400, 'Kein Bild übermittelt.');
+            }
+
+            $storage = new TaxTagStorageService();
+            try {
+                $filename = $storage->saveBase64Image(
+                    $base64Data,
+                    $profile['tax_tag_image_path'] ? (string)$profile['tax_tag_image_path'] : null
+                );
+            } catch (\Exception $e) {
+                Auth::sendJsonError(400, $e->getMessage());
+            }
+
+            $dogRepo->updateTaxTagImagePath((int)$profile['id'], $filename);
+            (new ActivityLogger())->log('dog', 'Digitale Hundesteuermarke aktualisiert');
+
+            echo json_encode([
+                'success' => true,
+                'image_url' => 'media.php?v=' . time(),
+                'message' => 'Digitale Steuermarke erfolgreich gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'delete_tax_tag': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(404, 'Kein Hundeprofil gefunden.');
+            }
+
+            if (!empty($profile['tax_tag_image_path'])) {
+                (new TaxTagStorageService())->deleteFile((string)$profile['tax_tag_image_path']);
+            }
+            $dogRepo->updateTaxTagImagePath((int)$profile['id'], null);
+
+            echo json_encode([
+                'success' => true,
+                'message' => 'Steuermarken-Bild wurde entfernt.',
+            ]);
+            break;
+        }
+
+        case 'add_weight': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(400, 'Bitte lege zuerst ein Hundeprofil an.');
+            }
+
+            $measuredAt = trim((string)($input['measured_at'] ?? date('Y-m-d')));
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $measuredAt) !== 1) {
+                Auth::sendJsonError(400, 'Ungültiges Datum.');
+            }
+
+            $weightStr = str_replace(',', '.', trim((string)($input['weight_kg'] ?? '')));
+            $weightKg = filter_var($weightStr, FILTER_VALIDATE_FLOAT);
+            if ($weightKg === false || $weightKg <= 0.1 || $weightKg > 150.0) {
+                Auth::sendJsonError(400, 'Bitte gib ein gültiges Gewicht in kg ein (0,1 – 150 kg).');
+            }
+
+            $note = trim((string)($input['note'] ?? ''));
+            $weightId = $dogRepo->addWeight((int)$profile['id'], $measuredAt, (float)$weightKg, $note !== '' ? $note : null);
+            (new ActivityLogger())->log('dog', sprintf('Gewicht erfasst: %.2f kg (%s)', (float)$weightKg, $measuredAt));
+
+            $latestWeight = $dogRepo->getLatestWeight((int)$profile['id']);
+            $activeFood = !empty($profile['active_food_id'])
+                ? $foodRepo->getFoodById((int)$profile['active_food_id'])
+                : null;
+            $feedingPlan = $calculator->calculateFeedingPlan($profile, $latestWeight, $activeFood);
+
+            echo json_encode([
+                'success' => true,
+                'weight_id' => $weightId,
+                'feeding_plan' => $feedingPlan,
+                'message' => 'Gewicht eingetragen und Futtermenge aktualisiert.',
+            ]);
+            break;
+        }
+
+        case 'delete_weight': {
+            $profile = $dogRepo->getPrimaryProfile();
+            $weightId = filter_var($input['weight_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($profile === null || !$weightId) {
+                Auth::sendJsonError(400, 'Ungültige Parameter.');
+            }
+
+            $dogRepo->deleteWeight((int)$weightId, (int)$profile['id']);
+            echo json_encode(['success' => true, 'message' => 'Gewichtseintrag gelöscht.']);
+            break;
+        }
+
+        case 'update_feeding_settings': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(400, 'Bitte lege zuerst ein Hundeprofil an.');
+            }
+
+            $mealsPerDay = filter_var($input['meals_per_day'] ?? $profile['meals_per_day'] ?? 4, FILTER_VALIDATE_INT);
+            if ($mealsPerDay === false || $mealsPerDay < 1 || $mealsPerDay > 6) {
+                Auth::sendJsonError(400, 'Mahlzeiten pro Tag müssen zwischen 1 und 6 liegen.');
+            }
+
+            $activeFoodIdRaw = $input['active_food_id'] ?? null;
+            $activeFoodId = ($activeFoodIdRaw !== null && $activeFoodIdRaw !== '')
+                ? filter_var($activeFoodIdRaw, FILTER_VALIDATE_INT)
+                : null;
+            if ($activeFoodId === false) {
+                Auth::sendJsonError(400, 'Ungültige Futter-ID.');
+            }
+
+            $adultWeight = $profile['expected_adult_weight_kg'] !== null
+                ? (float)$profile['expected_adult_weight_kg']
+                : null;
+            if (array_key_exists('expected_adult_weight_kg', $input)) {
+                $rawAdult = str_replace(',', '.', trim((string)($input['expected_adult_weight_kg'] ?? '')));
+                if ($rawAdult === '') {
+                    $adultWeight = null;
+                } else {
+                    $parsedAdult = filter_var($rawAdult, FILTER_VALIDATE_FLOAT);
+                    if ($parsedAdult === false || $parsedAdult < 0.5 || $parsedAdult > 120.0) {
+                        Auth::sendJsonError(400, 'Ungültiges erwartetes Endgewicht.');
+                    }
+                    $adultWeight = (float)$parsedAdult;
+                }
+            }
+
+            $dogRepo->updateFeedingSettings(
+                (int)$profile['id'],
+                (int)$mealsPerDay,
+                $activeFoodId ?: null,
+                $adultWeight
+            );
+
+            $updatedProfile = $dogRepo->getProfileById((int)$profile['id']);
+            $latestWeight = $dogRepo->getLatestWeight((int)$profile['id']);
+            $activeFood = !empty($updatedProfile['active_food_id'])
+                ? $foodRepo->getFoodById((int)$updatedProfile['active_food_id'])
+                : null;
+            $feedingPlan = $calculator->calculateFeedingPlan($updatedProfile, $latestWeight, $activeFood);
+
+            echo json_encode([
+                'success' => true,
+                'feeding_plan' => $feedingPlan,
+                'message' => 'Fütterungseinstellungen aktualisiert.',
+            ]);
+            break;
+        }
+
+        case 'parse_food_label': {
+            $mimeType = trim((string)($input['mime_type'] ?? ''));
+            $base64Data = trim((string)($input['base64_data'] ?? ''));
+            $cleanBase64 = preg_replace('/^data:image\/[a-zA-Z0-9.+-]+;base64,/', '', $base64Data);
+
+            if ($mimeType === '' || $cleanBase64 === '') {
+                Auth::sendJsonError(400, 'Bitte wähle ein Foto der Fütterungstabelle aus.');
+            }
+
+            $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+            if (!in_array($mimeType, $allowedMimes, true)) {
+                Auth::sendJsonError(400, 'Nur JPG-, PNG- oder WebP-Bilder werden unterstützt.');
+            }
+
+            $parser = new FoodLabelParserService(null, $logger);
+            try {
+                $parsed = $parser->parseLabelImage($mimeType, (string)$cleanBase64);
+            } catch (\Exception $e) {
+                Auth::sendJsonError(422, $e->getMessage());
+            }
+
+            echo json_encode([
+                'success' => true,
+                'parsed' => $parsed,
+                'message' => count($parsed['rations']) . ' Tabellenzeile(n) erkannt. Bitte vor dem Speichern prüfen.',
+            ]);
+            break;
+        }
+
+        case 'save_food': {
+            $name = trim((string)($input['name'] ?? ''));
+            if ($name === '') {
+                Auth::sendJsonError(400, 'Bitte gib einen Futternamen ein.');
+            }
+
+            $foodId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $rations = is_array($input['rations'] ?? null) ? $input['rations'] : [];
+
+            $savedFoodId = $foodRepo->saveFoodWithRations($input, $rations, $foodId);
+
+            if (!empty($input['set_as_active'])) {
+                $profile = $dogRepo->getPrimaryProfile();
+                if ($profile !== null) {
+                    $dogRepo->updateFeedingSettings(
+                        (int)$profile['id'],
+                        (int)($profile['meals_per_day'] ?? 4),
+                        $savedFoodId,
+                        $profile['expected_adult_weight_kg'] !== null ? (float)$profile['expected_adult_weight_kg'] : null
+                    );
+                }
+            }
+
+            (new ActivityLogger())->log('dog', 'Futtersorte gespeichert: ' . $name);
+
+            echo json_encode([
+                'success' => true,
+                'food_id' => $savedFoodId,
+                'message' => 'Futter und Rationsstufen erfolgreich gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'delete_food': {
+            $foodId = filter_var($input['food_id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$foodId) {
+                Auth::sendJsonError(400, 'Ungültige Futter-ID.');
+            }
+
+            $foodRepo->deleteFood((int)$foodId);
+            echo json_encode(['success' => true, 'message' => 'Futtersorte gelöscht.']);
+            break;
+        }
+
+        case 'save_health_event': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(400, 'Bitte lege zuerst ein Hundeprofil an.');
+            }
+
+            $title = trim((string)($input['title'] ?? ''));
+            if ($title === '') {
+                Auth::sendJsonError(400, 'Bitte gib eine Bezeichnung für den Gesundheitseintrag an.');
+            }
+
+            $eventId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $savedId = $dogRepo->saveHealthEvent((int)$profile['id'], $input, $eventId);
+            (new ActivityLogger())->log('dog', 'Gesundheitseintrag gespeichert: ' . $title);
+
+            echo json_encode([
+                'success' => true,
+                'event_id' => $savedId,
+                'message' => 'Gesundheitseintrag gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'delete_health_event': {
+            $profile = $dogRepo->getPrimaryProfile();
+            $eventId = filter_var($input['event_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($profile === null || !$eventId) {
+                Auth::sendJsonError(400, 'Ungültige Parameter.');
+            }
+
+            $dogRepo->deleteHealthEvent((int)$eventId, (int)$profile['id']);
+            echo json_encode(['success' => true, 'message' => 'Gesundheitseintrag gelöscht.']);
+            break;
+        }
+
+        case 'save_insurance': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(400, 'Bitte lege zuerst ein Hundeprofil an.');
+            }
+
+            $provider = trim((string)($input['provider'] ?? ''));
+            if ($provider === '') {
+                Auth::sendJsonError(400, 'Bitte gib den Versicherer an.');
+            }
+
+            $insuranceId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $savedId = $dogRepo->saveInsurance((int)$profile['id'], $input, $insuranceId);
+            (new ActivityLogger())->log('dog', 'Hundeversicherung gespeichert: ' . $provider);
+
+            echo json_encode([
+                'success' => true,
+                'insurance_id' => $savedId,
+                'message' => 'Versicherungspolice gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'delete_insurance': {
+            $profile = $dogRepo->getPrimaryProfile();
+            $insuranceId = filter_var($input['insurance_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($profile === null || !$insuranceId) {
+                Auth::sendJsonError(400, 'Ungültige Parameter.');
+            }
+
+            $dogRepo->deleteInsurance((int)$insuranceId, (int)$profile['id']);
+            echo json_encode(['success' => true, 'message' => 'Versicherungspolice gelöscht.']);
+            break;
+        }
+
+        default:
+            Auth::sendJsonError(400, 'Unbekannte Aktion');
+    }
+} catch (\Throwable $e) {
+    $logger->error('dog/api.php: Unerwarteter Fehler.', [
+        'action' => $action,
+        'error' => $e->getMessage(),
+    ]);
+    Auth::sendJsonError(500, 'Interner Fehler');
+}

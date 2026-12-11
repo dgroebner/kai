@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Kai\Tools\Dog;
+
+use DateTimeImmutable;
+use Throwable;
+
+/**
+ * Berechnet Alter, empfohlene Tagesfuttermenge (strikt unterer Richtwert bei Spannen)
+ * und Portionsgröße pro Mahlzeit anhand des aktuellen Gewichts, Alters und Fütterungsintervalls.
+ */
+class FeedingCalculatorService
+{
+    /**
+     * Berechnet das aktuelle Alter in Tagen, Wochen und Monaten anhand des Geburtsdatums.
+     *
+     * @return array{days: int|null, weeks: int|null, months: float|null, label: string}
+     */
+    public function calculateAge(?string $birthDate): array
+    {
+        if ($birthDate === null || trim($birthDate) === '') {
+            return [
+                'days' => null,
+                'weeks' => null,
+                'months' => null,
+                'label' => 'Geburtsdatum nicht hinterlegt',
+            ];
+        }
+
+        try {
+            $dob = new DateTimeImmutable($birthDate);
+            $today = new DateTimeImmutable('today');
+            if ($dob > $today) {
+                return [
+                    'days' => 0,
+                    'weeks' => 0,
+                    'months' => 0.0,
+                    'label' => 'Noch nicht geboren',
+                ];
+            }
+
+            $days = (int)$dob->diff($today)->days;
+            $weeks = (int)floor($days / 7);
+            $months = round($days / 30.4375, 1);
+
+            if ($weeks < 20) {
+                $remDays = $days % 7;
+                $label = $weeks . ' Wochen' . ($remDays > 0 ? ' ' . $remDays . ' T.' : '')
+                    . ' (' . number_format($months, 1, ',', '.') . ' Mon.)';
+            } elseif ($months < 24) {
+                $fullMonths = (int)floor($months);
+                $label = $fullMonths . ' Monate (' . $weeks . ' Wo.)';
+            } else {
+                $years = (int)floor($months / 12);
+                $remMonths = (int)round($months - ($years * 12));
+                $label = $years . ' J.' . ($remMonths > 0 ? ' ' . $remMonths . ' Mon.' : '');
+            }
+
+            return [
+                'days' => $days,
+                'weeks' => $weeks,
+                'months' => $months,
+                'label' => $label,
+            ];
+        } catch (Throwable) {
+            return [
+                'days' => null,
+                'weeks' => null,
+                'months' => null,
+                'label' => 'Ungültiges Geburtsdatum',
+            ];
+        }
+    }
+
+    /**
+     * Ermittelt die aktuelle Fütterungsempfehlung.
+     * Verwendet bei Spannen (min_grams_per_day bis max_grams_per_day) konsequent den unteren Richtwert.
+     *
+     * @param array<string, mixed>|null $profile
+     * @param array<string, mixed>|null $latestWeight
+     * @param array<string, mixed>|null $activeFood
+     * @return array<string, mixed>
+     */
+    public function calculateFeedingPlan(?array $profile, ?array $latestWeight, ?array $activeFood): array
+    {
+        $mealsPerDay = max(1, min(6, (int)($profile['meals_per_day'] ?? 4)));
+        $age = $this->calculateAge($profile['birth_date'] ?? null);
+        $currentWeightKg = $latestWeight !== null ? (float)$latestWeight['weight_kg'] : null;
+        $expectedAdultWeightKg = isset($profile['expected_adult_weight_kg']) && $profile['expected_adult_weight_kg'] !== null
+            ? (float)$profile['expected_adult_weight_kg']
+            : null;
+
+        $baseResult = [
+            'has_recommendation' => false,
+            'match_quality' => 'none', // exact | fallback | none
+            'reason' => null,
+            'food_name' => $activeFood['name'] ?? null,
+            'food_manufacturer' => $activeFood['manufacturer'] ?? null,
+            'meals_per_day' => $mealsPerDay,
+            'current_weight_kg' => $currentWeightKg,
+            'expected_adult_weight_kg' => $expectedAdultWeightKg,
+            'age_months' => $age['months'],
+            'age_weeks' => $age['weeks'],
+            'age_label' => $age['label'],
+            'daily_grams' => null,
+            'daily_max_grams' => null,
+            'grams_per_meal' => null,
+            'matched_ration' => null,
+        ];
+
+        if ($activeFood === null) {
+            $baseResult['reason'] = 'Kein aktives Futter ausgewählt.';
+
+            return $baseResult;
+        }
+
+        $rations = $activeFood['rations'] ?? [];
+        if (empty($rations)) {
+            $baseResult['reason'] = 'Für dieses Futter sind noch keine Rationsstufen hinterlegt.';
+
+            return $baseResult;
+        }
+
+        $ageMonths = $age['months'];
+        $bestExact = null;
+        $bestExactSpecificity = -1.0;
+
+        $bestFallback = null;
+        $bestFallbackDistance = PHP_FLOAT_MAX;
+
+        foreach ($rations as $ration) {
+            $weightBasis = ($ration['weight_basis'] ?? 'current') === 'adult' ? 'adult' : 'current';
+            $targetWeight = ($weightBasis === 'adult' && $expectedAdultWeightKg !== null)
+                ? $expectedAdultWeightKg
+                : $currentWeightKg;
+
+            $ageDist = $this->rangeDistance(
+                $ageMonths,
+                $ration['min_age_months'],
+                $ration['max_age_months']
+            );
+            $weightDist = $this->rangeDistance(
+                $targetWeight,
+                $ration['min_weight_kg'],
+                $ration['max_weight_kg']
+            );
+
+            // Exakter Treffer: sowohl Alter als auch Gewicht liegen innerhalb der Grenzen (oder Grenze ist offen/null)
+            if ($ageDist === 0.0 && $weightDist === 0.0) {
+                $specificity = $this->calculateSpecificity($ration);
+                if ($bestExact === null || $specificity > $bestExactSpecificity) {
+                    $bestExact = $ration;
+                    $bestExactSpecificity = $specificity;
+                }
+            } else {
+                // Gewichteter Abstand für Fallback-Suche (falls Gewicht/Alter knapp am Tabellenrand liegt)
+                $combinedDist = ($weightDist * 2.0) + $ageDist;
+                if ($combinedDist < $bestFallbackDistance) {
+                    $bestFallbackDistance = $combinedDist;
+                    $bestFallback = $ration;
+                }
+            }
+        }
+
+        $matched = $bestExact ?? $bestFallback;
+        if ($matched === null) {
+            $baseResult['reason'] = 'Keine passende Tabellenzeile gefunden.';
+
+            return $baseResult;
+        }
+
+        // Konservative Berechnung: Immer strikt den unteren Richtwert (min_grams_per_day) verwenden!
+        $dailyGrams = (int)$matched['min_grams_per_day'];
+        $dailyMaxGrams = $matched['max_grams_per_day'] !== null ? (int)$matched['max_grams_per_day'] : null;
+        $gramsPerMeal = (int)round($dailyGrams / $mealsPerDay);
+
+        $baseResult['has_recommendation'] = true;
+        $baseResult['match_quality'] = $bestExact !== null ? 'exact' : 'fallback';
+        $baseResult['reason'] = $bestExact !== null
+            ? 'Exakter Treffer aus der hinterlegten Fütterungstabelle (unterer Richtwert).'
+            : 'Nächstgelegene Tabellenstufe verwendet (aktueller Wert liegt am Rand der Tabelle).';
+        $baseResult['daily_grams'] = $dailyGrams;
+        $baseResult['daily_max_grams'] = $dailyMaxGrams;
+        $baseResult['grams_per_meal'] = $gramsPerMeal;
+        $baseResult['matched_ration'] = $matched;
+
+        return $baseResult;
+    }
+
+    /**
+     * Berechnet den Abstand eines Werts zu einem Intervall [min, max].
+     * Gibt 0.0 zurück, wenn der Wert im Intervall liegt oder keine Grenze definiert ist.
+     */
+    private function rangeDistance(?float $value, ?float $min, ?float $max): float
+    {
+        if ($min === null && $max === null) {
+            return 0.0;
+        }
+        if ($value === null) {
+            // Wert fehlt, aber Grenze existiert -> leichter Malus gegenüber offenen Zeilen
+            return 1.0;
+        }
+        if ($min !== null && $value < $min) {
+            return $min - $value;
+        }
+        if ($max !== null && $value > $max) {
+            return $value - $max;
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Bevorzugt spezifischere Zeilen (engeres Intervall / gesetzte Alters- und Gewichtsgrenzen).
+     *
+     * @param array<string, mixed> $ration
+     */
+    private function calculateSpecificity(array $ration): float
+    {
+        $score = 0.0;
+        if ($ration['min_age_months'] !== null || $ration['max_age_months'] !== null) {
+            $score += 10.0;
+            if ($ration['min_age_months'] !== null && $ration['max_age_months'] !== null) {
+                $span = max(0.1, (float)$ration['max_age_months'] - (float)$ration['min_age_months']);
+                $score += 1.0 / $span;
+            }
+        }
+        if ($ration['min_weight_kg'] !== null || $ration['max_weight_kg'] !== null) {
+            $score += 10.0;
+            if ($ration['min_weight_kg'] !== null && $ration['max_weight_kg'] !== null) {
+                $span = max(0.1, (float)$ration['max_weight_kg'] - (float)$ration['min_weight_kg']);
+                $score += 1.0 / $span;
+            }
+        }
+
+        return $score;
+    }
+}

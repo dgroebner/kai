@@ -13908,3 +13908,581 @@ body.wisdom-modal-open {
         grid-template-columns: 1fr;
     }
 }
+
+/* ==========================================================================
+   DOMAIN: DOG (Hunde-Verwaltung, Welpen-Gewicht & KI-Futterplanung)
+   ========================================================================== */
+
+.dog-toast {
+    position: fixed;
+    bottom: 1.25rem;
+    right: 1.25rem;
+    z-index: 11000;
+    padding: 0.75rem 1.1rem;
+    border-radius: var(--border-radius);
+    background: var(--bg-surface);
+    border: 1px solid var(--accent);
+    color: var(--text-main);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    font-weight: 500;
+}
+
+.dog-toast.hidden {
+    display: none;
+}
+
+.dog-toast--ok {
+    border-color: var(--color-green);
+}
+
+.dog-toast--error {
+    border-color: var(--color-red);
+}
+
+.dog-empty-onboarding {
+    text-align: center;
+    padding: 2.5rem 1.5rem;
+}
+
+.dog-empty-icon {
+    font-size: 3rem;
+    margin-bottom: 0.75rem;
+}
+
+.dog-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.dog-quick-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 0;
+}
+
+.dog-quick-label {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.dog-quick-value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    word-break: break-word;
+}
+
+.dog-quick-meta {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    flex: 1;
+}
+
+.dog-quick-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.dog-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.btn-danger-outline {
+    border: 1px solid var(--color-red);
+    color: var(--color-red);
+    background: transparent;
+}
+
+.btn-danger-outline:hover {
+    background: var(--color-red-dim);
+    color: #fecaca;
+}
+
+.dog-feeding-hero {
+    margin-bottom: 1.25rem;
+}
+
+.dog-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.dog-section-head h2 {
+    margin: 0;
+}
+
+.dog-subtext {
+    margin: 0.2rem 0 0;
+    font-size: 0.88rem;
+}
+
+.dog-inline-actions {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.dog-feeding-layout {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 1.25rem;
+    align-items: center;
+}
+
+.dog-feeding-result {
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: var(--border-radius);
+    padding: 1.25rem;
+}
+
+.dog-portion-main {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.dog-portion-number {
+    font-size: 2.4rem;
+    font-weight: 800;
+    color: var(--color-green);
+    line-height: 1.1;
+}
+
+.dog-portion-unit {
+    font-size: 1.05rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.dog-portion-sub {
+    margin-top: 0.45rem;
+    font-size: 0.95rem;
+}
+
+.dog-portion-hint {
+    margin-top: 0.45rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
+
+.dog-hint--warn {
+    color: var(--color-orange);
+}
+
+.dog-portion-empty p {
+    margin: 0.35rem 0 0;
+}
+
+.dog-feeding-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.dog-meals-selector {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.dog-feeding-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.dog-meta-pill {
+    font-size: 0.82rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-main);
+}
+
+.dog-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.dog-tab-btn {
+    padding: 0.55rem 1rem;
+    border-radius: var(--border-radius);
+    border: 1px solid var(--bg-surface-hover);
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.dog-tab-btn.is-active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+.dog-tab-badge {
+    background: var(--color-red);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.05rem 0.45rem;
+    font-size: 0.75rem;
+}
+
+.dog-tab-panel {
+    display: none;
+}
+
+.dog-tab-panel.is-active {
+    display: block;
+}
+
+.dog-two-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.dog-inline-form {
+    display: grid;
+    grid-template-columns: 150px 1fr 1fr auto;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.dog-chart-wrap {
+    position: relative;
+    height: 220px;
+    margin-bottom: 1rem;
+}
+
+.dog-empty-note {
+    padding: 1rem 0;
+    margin: 0;
+}
+
+.dog-diff--up {
+    color: var(--color-green);
+    font-weight: 600;
+}
+
+.dog-diff--down {
+    color: var(--color-orange);
+    font-weight: 600;
+}
+
+.dog-food-list,
+.dog-insurance-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.dog-food-item,
+.dog-insurance-item {
+    padding: 0.95rem;
+    border-radius: var(--border-radius);
+    background: rgba(15, 23, 42, 0.45);
+    border: 1px solid var(--bg-surface-hover);
+}
+
+.dog-food-item--active {
+    border-color: var(--color-green);
+}
+
+.dog-food-item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.dog-food-item-head h3 {
+    margin: 0.15rem 0;
+    font-size: 1.05rem;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.dog-small-meta {
+    font-size: 0.82rem;
+}
+
+.dog-rations-details {
+    margin-top: 0.65rem;
+}
+
+.dog-rations-details summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    color: var(--accent);
+    margin-bottom: 0.4rem;
+}
+
+.dog-compact-table th,
+.dog-compact-table td {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.85rem;
+}
+
+.dog-status-pill {
+    display: inline-block;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.dog-status--active {
+    background: var(--color-green-dim);
+    color: var(--color-green);
+}
+
+.dog-status--due-soon {
+    background: var(--color-orange-dim);
+    color: var(--color-orange);
+}
+
+.dog-status--overdue {
+    background: var(--color-red-dim);
+    color: var(--color-red);
+}
+
+.dog-status--neutral {
+    background: rgba(148, 163, 184, 0.15);
+    color: var(--text-muted);
+}
+
+.dog-alert-box {
+    padding: 0.85rem 1rem;
+    border-radius: var(--border-radius);
+    background: var(--color-orange-dim);
+    border: 1px solid var(--color-orange);
+    margin-bottom: 1rem;
+}
+
+.dog-alert-box p {
+    margin: 0.35rem 0 0;
+}
+
+.dog-kv-list {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+    margin-top: 0.65rem;
+}
+
+.dog-kv-list > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.dog-kv-list dt {
+    color: var(--text-muted);
+    font-size: 0.86rem;
+}
+
+.dog-kv-list dd {
+    text-align: right;
+    font-weight: 500;
+    word-break: break-word;
+}
+
+.dog-modal-body {
+    padding: 1.15rem 1.25rem;
+}
+
+.dog-modal-scroll {
+    max-height: 78vh;
+    overflow-y: auto;
+}
+
+.dog-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.dog-col-span-2 {
+    grid-column: span 2;
+}
+
+.dog-form-section-title {
+    margin: 1rem 0 0.5rem;
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--bg-surface-hover);
+    padding-bottom: 0.25rem;
+}
+
+.dog-checkbox-group {
+    display: flex;
+    align-items: center;
+}
+
+.dog-checkbox-group label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+}
+
+.dog-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 1rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--bg-surface-hover);
+}
+
+.dog-tax-tag-meta {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+    font-size: 0.9rem;
+}
+
+.dog-tax-tag-preview {
+    text-align: center;
+    background: rgba(15, 23, 42, 0.6);
+    border-radius: var(--border-radius);
+    padding: 1rem;
+    margin-bottom: 0.9rem;
+}
+
+.dog-tax-tag-img {
+    max-width: 100%;
+    max-height: 60vh;
+    border-radius: 6px;
+    object-fit: contain;
+}
+
+.dog-tax-tag-upload-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.dog-file-label {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.dog-hidden-input {
+    display: none;
+}
+
+.dog-ai-scan-box {
+    padding: 0.9rem;
+    border-radius: var(--border-radius);
+    background: rgba(59, 130, 246, 0.1);
+    border: 1px dashed rgba(96, 165, 250, 0.55);
+    margin-bottom: 1rem;
+}
+
+.dog-ai-scan-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.dog-ai-status {
+    margin-top: 0.65rem;
+    font-size: 0.88rem;
+    color: var(--color-green);
+}
+
+.dog-ai-status.hidden {
+    display: none;
+}
+
+.dog-ai-status--error {
+    color: var(--color-red);
+}
+
+.dog-rations-editor-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.85rem 0 0.25rem;
+}
+
+.dog-rations-editor-head h4 {
+    margin: 0;
+}
+
+.dog-preset-row {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin-top: 0.35rem;
+}
+
+@media (max-width: 1024px) {
+    .dog-quick-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .dog-two-col {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .dog-quick-grid,
+    .dog-feeding-layout,
+    .dog-form-grid,
+    .dog-inline-form {
+        grid-template-columns: 1fr;
+    }
+
+    .dog-col-span-2 {
+        grid-column: span 1;
+    }
+
+    .dog-portion-number {
+        font-size: 2rem;
+    }
+
+    .dog-kv-list > div {
+        flex-direction: column;
+        gap: 0.15rem;
+    }
+
+    .dog-kv-list dd {
+        text-align: left;
+    }
+}
