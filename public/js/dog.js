@@ -13,6 +13,7 @@
     let lightboxGallery = [];
     let lightboxIndex = 0;
     let pendingJournalAiSuggestion = null;
+    let modalBackdropMouseDown = false;
 
     function showToast(message, isError = false) {
         const el = document.getElementById('dog-toast');
@@ -269,19 +270,25 @@
     }
 
     // -------------------------------------------------------------------------
-    // Event Delegation (Click)
+    // Event Delegation (Click & Backdrop-Schutz)
     // -------------------------------------------------------------------------
+    document.addEventListener('mousedown', (e) => {
+        modalBackdropMouseDown = e.target instanceof Element && e.target.classList.contains('modal-overlay');
+    });
+
     document.addEventListener('click', async (e) => {
         const target = e.target;
         if (!(target instanceof Element)) {
             return;
         }
 
-        // Modal schließen
-        if (target.closest('.js-close-modal') || target.classList.contains('modal-overlay')) {
+        // Modal schließen (bei Backdrop nur, wenn auch mousedown auf dem Backdrop war)
+        if (target.closest('.js-close-modal') || (target.classList.contains('modal-overlay') && modalBackdropMouseDown)) {
+            modalBackdropMouseDown = false;
             closeAllModals();
             return;
         }
+        modalBackdropMouseDown = false;
 
         // Tab-Wechsel
         const tabBtn = target.closest('.js-tab-btn');
@@ -978,6 +985,9 @@
         if (!(form instanceof HTMLFormElement)) {
             return;
         }
+        if (form.id && form.id.startsWith('dog-')) {
+            e.preventDefault();
+        }
 
         if (form.id === 'dog-profile-form') {
             e.preventDefault();
@@ -1069,27 +1079,43 @@
 
         if (form.id === 'dog-journal-form') {
             e.preventDefault();
-            const fd = new FormData(form);
-            const payload = {
-                action: 'save_journal_entry',
-                id: fd.get('id') || null,
-                entry_date: fd.get('entry_date'),
-                mood: fd.get('mood'),
-                title: fd.get('title'),
-                content: fd.get('content'),
-                keep_photo_ids: journalPhotosState
-                    .filter((item) => item.kind === 'existing' && item.id > 0)
-                    .map((item) => item.id),
-                new_photos_base64: journalPhotosState
-                    .filter((item) => item.kind === 'new' && item.base64)
-                    .map((item) => item.base64),
-            };
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const origBtnText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) {
+                submitBtn.setAttribute('disabled', 'disabled');
+                submitBtn.textContent = '⏳ Speichern…';
+            }
 
-            const res = await KaiHttp.postJson(API_URL, payload);
-            if (res.success) {
-                window.location.reload();
-            } else {
-                showToast(res.message || 'Tagebuch-Eintrag konnte nicht gespeichert werden.', true);
+            try {
+                const fd = new FormData(form);
+                const payload = {
+                    action: 'save_journal_entry',
+                    id: fd.get('id') || null,
+                    entry_date: fd.get('entry_date'),
+                    mood: fd.get('mood'),
+                    title: fd.get('title'),
+                    content: fd.get('content'),
+                    keep_photo_ids: journalPhotosState
+                        .filter((item) => item.kind === 'existing' && item.id > 0)
+                        .map((item) => item.id),
+                    new_photos_base64: journalPhotosState
+                        .filter((item) => item.kind === 'new' && item.base64)
+                        .map((item) => item.base64),
+                };
+
+                const res = await KaiHttp.postJson(API_URL, payload);
+                if (res && res.success === true) {
+                    window.location.reload();
+                } else {
+                    showToast(res?.message || 'Tagebuch-Eintrag konnte nicht gespeichert werden.', true);
+                }
+            } catch (err) {
+                showToast(err?.message || 'Netzwerkfehler beim Speichern.', true);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.removeAttribute('disabled');
+                    submitBtn.textContent = origBtnText || '💾 Speichern';
+                }
             }
         }
     });
