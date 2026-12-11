@@ -9,6 +9,7 @@ use Kai\Tools\Dog\FeedingCalculatorService;
 use Kai\Tools\Dog\FoodLabelParserService;
 use Kai\Tools\Dog\FoodRepository;
 use Kai\Tools\Dog\TaxTagStorageService;
+use Kai\Tools\Shared\Db\Database;
 use Kai\Tools\Shared\Log\ActivityLogger;
 use Kai\Tools\Shared\Log\Logger;
 use Kai\Tools\Shared\Security\Auth;
@@ -54,6 +55,7 @@ if (in_array($action, $writeActions, true)) {
 }
 
 $logger = new Logger();
+$activityLogger = new ActivityLogger(Database::getInstance(), $logger);
 $dogRepo = new DogRepository();
 $foodRepo = new FoodRepository();
 $calculator = new FeedingCalculatorService();
@@ -77,7 +79,7 @@ try {
             }
 
             $savedId = $dogRepo->saveProfile($input, $existingId);
-            (new ActivityLogger())->log('dog', 'Hundeprofil gespeichert: ' . $name);
+            $activityLogger->log('dog', 'Hundeprofil gespeichert: ' . $name, '/dog/index.php', $savedId);
 
             echo json_encode([
                 'success' => true,
@@ -109,7 +111,7 @@ try {
             }
 
             $dogRepo->updateTaxTagImagePath((int)$profile['id'], $filename);
-            (new ActivityLogger())->log('dog', 'Digitale Hundesteuermarke aktualisiert');
+            $activityLogger->log('dog', 'Digitale Hundesteuermarke aktualisiert', '/dog/index.php', (int)$profile['id']);
 
             echo json_encode([
                 'success' => true,
@@ -156,7 +158,7 @@ try {
 
             $note = trim((string)($input['note'] ?? ''));
             $weightId = $dogRepo->addWeight((int)$profile['id'], $measuredAt, (float)$weightKg, $note !== '' ? $note : null);
-            (new ActivityLogger())->log('dog', sprintf('Gewicht erfasst: %.2f kg (%s)', (float)$weightKg, $measuredAt));
+            $activityLogger->log('dog', sprintf('Gewicht erfasst: %.2f kg (%s)', (float)$weightKg, $measuredAt), '/dog/index.php', $weightId);
 
             $latestWeight = $dogRepo->getLatestWeight((int)$profile['id']);
             $activeFood = !empty($profile['active_food_id'])
@@ -294,7 +296,7 @@ try {
                 }
             }
 
-            (new ActivityLogger())->log('dog', 'Futtersorte gespeichert: ' . $name);
+            $activityLogger->log('dog', 'Futtersorte gespeichert: ' . $name, '/dog/index.php', $savedFoodId);
 
             echo json_encode([
                 'success' => true,
@@ -328,7 +330,7 @@ try {
 
             $eventId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
             $savedId = $dogRepo->saveHealthEvent((int)$profile['id'], $input, $eventId);
-            (new ActivityLogger())->log('dog', 'Gesundheitseintrag gespeichert: ' . $title);
+            $activityLogger->log('dog', 'Gesundheitseintrag gespeichert: ' . $title, '/dog/index.php', $savedId);
 
             echo json_encode([
                 'success' => true,
@@ -363,7 +365,7 @@ try {
 
             $insuranceId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
             $savedId = $dogRepo->saveInsurance((int)$profile['id'], $input, $insuranceId);
-            (new ActivityLogger())->log('dog', 'Hundeversicherung gespeichert: ' . $provider);
+            $activityLogger->log('dog', 'Hundeversicherung gespeichert: ' . $provider, '/dog/index.php', $savedId);
 
             echo json_encode([
                 'success' => true,
