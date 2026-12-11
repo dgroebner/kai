@@ -48,16 +48,19 @@ AUFGABE:
    - Wenn es sich um eine **2D-Matrix** handelt (z. B. Zeilen = Alter in Monaten, Spalten = Endgewicht in kg — auch wenn die Tabelle wie bei Bosch in zwei Blöcke untereinander z. B. 25–40 kg und 50–80 kg aufgeteilt ist), löse JEDE einzelne Zelle mit einer Grammangabe sauber in eine eigene, eindeutige Zeile in `rations` auf!
    - **Altersbereich (`min_age_months`, `max_age_months`)**:
      - Rechne Wochen in Monate um (z. B. 8 Wochen = 2.0, 6 Wochen = 1.5, 12 Wochen = 3.0).
-     - Wenn die Tabelle Altersstufen nennt, fülle **IMMER** sowohl `min_age_months` als auch `max_age_months` (nur bei "ab 12 Monate" darf `max_age_months = null` sein).
-     - Bei einzelnen Monatsangaben (z. B. "2 Monate", "3 Monate", "4 Monate") bilde lückenlose Bereiche bis zur nächsten Stufe: z. B. "2 Monate" → `min: 0, max: 2.9` (oder `1.5`–`2.9`), "3 Monate" → `min: 3.0, max: 3.9`, "4 Monate" → `min: 4.0, max: 4.9`, "5–6 Monate" → `min: 5.0, max: 6.0`, "6–9 Monate" → `min: 6.0, max: 9.0`, "9–12 Monate" → `min: 9.0, max: 12.0`.
-     - Nur wenn in der Tabelle gar kein Alter steht (reines Adult-Futter), setze beide auf `null`.
+     - Wenn die Tabelle Altersstufen nennt, fülle **IMMER** sowohl `min_age_months` als auch `max_age_months`!
+     - Bei einzelnen Monatsangaben als Obergrenze der jeweiligen Phase gilt die vorherige Stufe als `min_age_months` (bzw. `0` bei der ersten Stufe):
+       - Beispiel: `2 Monate` → `min_age_months: 0, max_age_months: 2`
+       - `3 Monate` → `min_age_months: 2, max_age_months: 3`
+       - `4 Monate` → `min_age_months: 3, max_age_months: 4`
+       - `5–6 Monate` → `min_age_months: 5, max_age_months: 6`
+       - `6–9 Monate` → `min_age_months: 6, max_age_months: 9`
+       - `9–12 Monate` → `min_age_months: 9, max_age_months: 12`
+     - Nur bei offenen Angaben wie "ab 12 Monate" setze `max_age_months: null`. Nur wenn in der Tabelle gar kein Alter steht (reines Adult-Futter), setze beide auf `null`.
    - **Gewichtsbereich (`min_weight_kg`, `max_weight_kg`)**:
-     - Wenn die Tabelle Gewichtsstufen als Einzelwerte nennt (z. B. `25 kg, 30 kg, 35 kg, 40 kg, 50 kg, 60 kg, 70 kg, 80 kg`), bilde lückenlose Intervalle über den Mittelpunkt zwischen benachbarten Stufen und setze **IMMER** sowohl `min_weight_kg` als auch `max_weight_kg`:
-       - z. B. `25 kg` (nächste 30 kg) → `min: 22.5, max: 27.5`
-       - `30 kg` (zwischen 25 und 35) → `min: 27.5, max: 32.5`
-       - `40 kg` (zwischen 35 und 50) → `min: 37.5, max: 45.0`
-       - `50 kg` (zwischen 40 und 60) → `min: 45.0, max: 55.0`
-       - Letzte Stufe (z. B. `80 kg`) → `min: 75.0, max: 85.0` (oder `null`, falls "ab 75 kg").
+     - Übernimm die EXAKTEN Gewichtswerte aus der Tabelle! Erfinde KEINE Zwischenwerte oder Mittelpunkte (wie 22.5 oder 27.5)!
+     - Wenn die Tabelle eine Spanne nennt (z. B. "10–15 kg"): `min_weight_kg: 10, max_weight_kg: 15`.
+     - Wenn die Tabelle einen **Einzelwert** nennt (z. B. `25 kg`, `30 kg`, `35 kg`): setze **`min_weight_kg: 25, max_weight_kg: 25`** (bzw. `30` und `30`, `35` und `35`).
    - **Tagesmenge (`min_grams_per_day`, `max_grams_per_day`)**:
      - Bei einer Spanne (z. B. "120 - 150 g" oder "120–150g"): `min_grams_per_day = 120`, `max_grams_per_day = 150`.
      - Bei einem **Einzelwert** (z. B. "230 g"): `min_grams_per_day = 230` und **`max_grams_per_day = null`** (NIEMALS denselben Wert in `max_grams_per_day` duplizieren!).
@@ -96,7 +99,13 @@ PROMPT;
                             'min_grams_per_day' => ['type' => 'INTEGER'],
                             'max_grams_per_day' => ['type' => 'INTEGER', 'nullable' => true],
                         ],
-                        'required' => ['min_grams_per_day'],
+                        'required' => [
+                            'min_age_months',
+                            'max_age_months',
+                            'min_weight_kg',
+                            'max_weight_kg',
+                            'min_grams_per_day',
+                        ],
                     ],
                 ],
             ],
