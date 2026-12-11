@@ -359,13 +359,15 @@ try {
             }
 
             $provider = trim((string)($input['provider'] ?? ''));
-            if ($provider === '') {
-                Auth::sendJsonError(400, 'Bitte gib den Versicherer an.');
+            $bankContractId = filter_var($input['bank_contract_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            if ($provider === '' && $bankContractId === null) {
+                Auth::sendJsonError(400, 'Bitte gib den Versicherer an oder verknüpfe einen Bank-Vertrag.');
             }
 
             $insuranceId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
             $savedId = $dogRepo->saveInsurance((int)$profile['id'], $input, $insuranceId);
-            $activityLogger->log('dog', 'Hundeversicherung gespeichert: ' . $provider, '/dog/index.php', $savedId);
+            $logLabel = $provider !== '' ? $provider : ('Vertrag #' . $bankContractId);
+            $activityLogger->log('dog', 'Hundeversicherung gespeichert: ' . $logLabel, '/dog/index.php', $savedId);
 
             echo json_encode([
                 'success' => true,

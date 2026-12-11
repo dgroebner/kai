@@ -415,6 +415,8 @@ class DogRepository
 
     /**
      * Liefert alle Versicherungspolicen eines Hundes inkl. optionaler Vertragsinfos aus bank_contracts.
+     * Verknüpfte Bank-Verträge liefern automatisch Anbieter, Laufzeit, Monatsbeitrag und Status,
+     * sodass Daten nicht doppelt gepflegt werden müssen.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -422,21 +424,84 @@ class DogRepository
     {
         $sql = 'SELECT di.*,
                        bc.name AS contract_name,
+                       bc.auftraggeber AS contract_provider,
                        bc.betrag AS contract_amount,
                        bc.frequenz AS contract_frequency,
-                       bc.status AS contract_status
+                       bc.status AS contract_status,
+                       bc.start_datum AS contract_start_date,
+                       bc.end_datum AS contract_end_date
                 FROM dog_insurances di
                 LEFT JOIN bank_contracts bc ON bc.id = di.bank_contract_id
                 WHERE di.dog_id = :dog_id
-                ORDER BY di.insurance_type ASC, di.provider ASC, di.id ASC';
+                ORDER BY di.insurance_type ASC, di.id DESC';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([':dog_id' => $dogId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $today = date('Y-m-d');
+        foreach ($rows as &$row) {
+            $hasContract = !empty($row['bank_contract_id']) && !empty($row['contract_name']);
+
+            $provider = trim((string)($row['provider'] ?? ''));
+            if ($provider === '' && $hasContract) {
+                $provider = trim((string)($row['contract_provider'] ?: $row['contract_name']));
+            }
+
+            $startDate = !empty($row['contract_start_date'])
+                ? (string)$row['contract_start_date']
+                : (!empty($row['start_date']) ? (string)$row['start_date'] : null);
+
+            $endDate = !empty($row['contract_end_date'])
+                ? (string)$row['contract_end_date']
+                : (!empty($row['end_date']) ? (string)$row['end_date'] : null);
+
+            $monthlyPremium = $row['monthly_premium'] !== null ? (float)$row['monthly_premium'] : null;
+            $premiumFromContract = false;
+            if ($hasContract && $row['contract_amount'] !== null) {
+                $monthlyPremium = $this->normalizeMonthlyAmount(
+                    (float)$row['contract_amount'],
+                    (string)($row['contract_frequency'] ?? 'monatlich')
+                );
+                $premiumFromContract = true;
+            }
+
+            $effectiveStatus = (string)($row['status'] ?? 'active');
+            if ($hasContract) {
+                $contractStatus = (string)($row['contract_status'] ?? '');
+                if ($contractStatus === 'gekuendigt') {
+                    $effectiveStatus = 'cancelled';
+                } elseif ($contractStatus === 'beendet') {
+                    $effectiveStatus = 'ended';
+                }
+            }
+            if ($effectiveStatus === 'active' && $endDate !== null && $endDate < $today) {
+                $effectiveStatus = 'ended';
+            }
+
+            $row['has_contract'] = $hasContract;
+            $row['effective_provider'] = $provider !== '' ? $provider : 'Unbekannter Versicherer';
+            $row['effective_start_date'] = $startDate;
+            $row['effective_end_date'] = $endDate;
+            $row['effective_monthly_premium'] = $monthlyPremium;
+            $row['premium_from_contract'] = $premiumFromContract;
+            $row['effective_status'] = $effectiveStatus;
+            $row['is_active_policy'] = $effectiveStatus === 'active';
+        }
+        unset($row);
+
+        // Aktive Policen zuerst, innerhalb dessen nach Startdatum absteigend
+        usort($rows, static function (array $a, array $b): int {
+            if ($a['is_active_policy'] !== $b['is_active_policy']) {
+                return $a['is_active_policy'] ? -1 : 1;
+            }
+            return strcmp((string)($b['effective_start_date'] ?? ''), (string)($a['effective_start_date'] ?? ''));
+        });
+
+        return $rows;
     }
 
     /**
-     * Liefert aktive Ausgaben-Verträge aus bank_contracts für die optionale Verknüpfung.
+     * Liefert Ausgaben-Verträge aus bank_contracts für die optionale Verknüpfung (inkl. Historie).
      *
      * @return array<int, array<string, mixed>>
      */
@@ -444,10 +509,10 @@ class DogRepository
     {
         try {
             $stmt = $this->pdo->query(
-                "SELECT id, name, betrag, frequenz, status
+                "SELECT id, name, auftraggeber, betrag, frequenz, status, start_datum, end_datum
                  FROM bank_contracts
-                 WHERE direction = 'expense' AND status IN ('aktiv', 'pausiert')
-                 ORDER BY name ASC"
+                 WHERE direction = 'expense'
+                 ORDER BY FIELD(status, 'aktiv', 'pausiert', 'gekuendigt', 'beendet'), name ASC"
             );
 
             return $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
@@ -468,12 +533,21 @@ class DogRepository
             ? (string)$data['insurance_type']
             : 'liability';
 
+        $allowedStatuses = ['active', 'cancelled', 'ended'];
+        $status = in_array($data['status'] ?? '', $allowedStatuses, true)
+            ? (string)$data['status']
+            : 'active';
+
         $params = [
             ':dog_id' => $dogId,
             ':insurance_type' => $insuranceType,
-            ':provider' => trim((string)($data['provider'] ?? '')),
+            ':status' => $status,
+            ':provider' => $this->nullableString($data['provider'] ?? null, 150),
             ':tariff_name' => $this->nullableString($data['tariff_name'] ?? null, 150),
             ':policy_number' => $this->nullableString($data['policy_number'] ?? null, 100),
+            ':start_date' => $this->nullableDate($data['start_date'] ?? null),
+            ':end_date' => $this->nullableDate($data['end_date'] ?? null),
+            ':monthly_premium' => $this->nullableFloat($data['monthly_premium'] ?? null, 0.0, 5000.0),
             ':deductible' => $this->nullableString($data['deductible'] ?? null, 80),
             ':coverage_amount' => $this->nullableString($data['coverage_amount'] ?? null, 100),
             ':emergency_hotline' => $this->nullableString($data['emergency_hotline'] ?? null, 64),
@@ -486,9 +560,13 @@ class DogRepository
             $stmt = $this->pdo->prepare(
                 'UPDATE dog_insurances SET
                     insurance_type = :insurance_type,
+                    status = :status,
                     provider = :provider,
                     tariff_name = :tariff_name,
                     policy_number = :policy_number,
+                    start_date = :start_date,
+                    end_date = :end_date,
+                    monthly_premium = :monthly_premium,
                     deductible = :deductible,
                     coverage_amount = :coverage_amount,
                     emergency_hotline = :emergency_hotline,
@@ -503,16 +581,29 @@ class DogRepository
 
         $stmt = $this->pdo->prepare(
             'INSERT INTO dog_insurances (
-                dog_id, insurance_type, provider, tariff_name, policy_number,
-                deductible, coverage_amount, emergency_hotline, bank_contract_id, notes
+                dog_id, insurance_type, status, provider, tariff_name, policy_number,
+                start_date, end_date, monthly_premium, deductible, coverage_amount,
+                emergency_hotline, bank_contract_id, notes
             ) VALUES (
-                :dog_id, :insurance_type, :provider, :tariff_name, :policy_number,
-                :deductible, :coverage_amount, :emergency_hotline, :bank_contract_id, :notes
+                :dog_id, :insurance_type, :status, :provider, :tariff_name, :policy_number,
+                :start_date, :end_date, :monthly_premium, :deductible, :coverage_amount,
+                :emergency_hotline, :bank_contract_id, :notes
             )'
         );
         $stmt->execute($params);
 
         return (int)$this->pdo->lastInsertId();
+    }
+
+    private function normalizeMonthlyAmount(float $amount, string $frequency): ?float
+    {
+        return match ($frequency) {
+            'monatlich' => round($amount, 2),
+            'vierteljaehrlich' => round($amount / 3, 2),
+            'halbjaehrlich' => round($amount / 6, 2),
+            'jaehrlich' => round($amount / 12, 2),
+            default => null,
+        };
     }
 
     /**

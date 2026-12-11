@@ -480,11 +480,18 @@
         }
 
         // Versicherung neu / bearbeiten / löschen
-        if (target.closest('.js-open-insurance-modal')) {
+        const openInsBtn = target.closest('.js-open-insurance-modal');
+        if (openInsBtn) {
             const form = document.getElementById('dog-insurance-form');
             if (form) {
                 form.reset();
                 document.getElementById('ins-id').value = '';
+                document.getElementById('ins-status').value = 'active';
+                const defaultType = openInsBtn.getAttribute('data-default-type');
+                if (defaultType) {
+                    document.getElementById('ins-type').value = defaultType;
+                }
+                updateInsuranceContractPreview();
             }
             openModal('dog-insurance-modal');
             return;
@@ -496,14 +503,19 @@
                 const ins = JSON.parse(editInsBtn.getAttribute('data-insurance') || '{}');
                 document.getElementById('ins-id').value = ins.id || '';
                 document.getElementById('ins-type').value = ins.insurance_type || 'liability';
+                document.getElementById('ins-status').value = ins.status || 'active';
                 document.getElementById('ins-provider').value = ins.provider || '';
                 document.getElementById('ins-tariff').value = ins.tariff_name || '';
                 document.getElementById('ins-policy').value = ins.policy_number || '';
+                document.getElementById('ins-start-date').value = ins.start_date || '';
+                document.getElementById('ins-end-date').value = ins.end_date || '';
+                document.getElementById('ins-monthly-premium').value = ins.monthly_premium ?? '';
                 document.getElementById('ins-coverage').value = ins.coverage_amount || '';
                 document.getElementById('ins-deductible').value = ins.deductible || '';
                 document.getElementById('ins-hotline').value = ins.emergency_hotline || '';
                 document.getElementById('ins-bank-contract').value = ins.bank_contract_id || '';
                 document.getElementById('ins-notes').value = ins.notes || '';
+                updateInsuranceContractPreview();
                 openModal('dog-insurance-modal');
             } catch (_) {
                 showToast('Versicherungsdaten konnten nicht geladen werden.', true);
@@ -526,12 +538,54 @@
         }
     });
 
+    function updateInsuranceContractPreview() {
+        const select = document.getElementById('ins-bank-contract');
+        const preview = document.getElementById('ins-contract-preview');
+        if (!select || !preview) {
+            return;
+        }
+        const opt = select.options[select.selectedIndex];
+        if (!opt || !select.value) {
+            preview.classList.add('hidden');
+            preview.innerHTML = '';
+            return;
+        }
+        const provider = opt.getAttribute('data-provider') || '';
+        const amount = opt.getAttribute('data-amount') || '';
+        const frequency = opt.getAttribute('data-frequency') || '';
+        const start = opt.getAttribute('data-start') || '';
+        const end = opt.getAttribute('data-end') || '';
+        const status = opt.getAttribute('data-status') || '';
+
+        const parts = [];
+        if (provider) {
+            parts.push(`Anbieter: <strong>${KaiHtml.escape(provider)}</strong>`);
+        }
+        if (amount) {
+            parts.push(`Beitrag: <strong>${KaiHtml.escape(amount)} € / ${KaiHtml.escape(frequency)}</strong>`);
+        }
+        if (start || end) {
+            parts.push(`Laufzeit: <strong>${KaiHtml.escape(start || '—')} bis ${KaiHtml.escape(end || 'unbefristet')}</strong>`);
+        }
+        if (status) {
+            parts.push(`Vertragsstatus: <strong>${KaiHtml.escape(status)}</strong>`);
+        }
+
+        preview.innerHTML = `🏦 Vom Bank-Vertrag übernommen (keine Doppelpflege nötig): ${parts.join(' · ')}`;
+        preview.classList.remove('hidden');
+    }
+
     // -------------------------------------------------------------------------
     // Event Delegation (Change: Futterwechsel & Datei-Uploads)
     // -------------------------------------------------------------------------
     document.addEventListener('change', async (e) => {
         const target = e.target;
         if (!(target instanceof HTMLElement)) {
+            return;
+        }
+
+        if (target.id === 'ins-bank-contract') {
+            updateInsuranceContractPreview();
             return;
         }
 

@@ -67,10 +67,39 @@ $healthTypeMeta = [
 
 $insuranceTypeLabels = [
     'liability' => 'Tierhalterhaftpflicht',
-    'health' => 'Krankenvollversicherung',
+    'health' => 'Tierkrankenversicherung',
     'surgery' => 'OP-Versicherung',
     'other' => 'Sonstige Versicherung',
 ];
+
+$insuranceStatusLabels = [
+    'active' => 'Aktiv',
+    'cancelled' => 'Gekündigt',
+    'ended' => 'Beendet',
+];
+
+$activeInsurances = [];
+$archivedInsurances = [];
+$hasActiveLiability = false;
+$hasActiveHealth = false;
+$monthlyInsuranceTotal = 0.0;
+
+foreach ($insurances as $ins) {
+    if (!empty($ins['is_active_policy'])) {
+        $activeInsurances[] = $ins;
+        if ($ins['insurance_type'] === 'liability') {
+            $hasActiveLiability = true;
+        }
+        if ($ins['insurance_type'] === 'health' || $ins['insurance_type'] === 'surgery') {
+            $hasActiveHealth = true;
+        }
+        if ($ins['effective_monthly_premium'] !== null) {
+            $monthlyInsuranceTotal += (float)$ins['effective_monthly_premium'];
+        }
+    } else {
+        $archivedInsurances[] = $ins;
+    }
+}
 
 $foodTypeLabels = [
     'dry' => 'Trockenfutter',
@@ -755,74 +784,177 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                         <?php endif; ?>
                     </div>
 
+                    <div class="dog-ins-summary">
+                        <div class="dog-ins-check-row">
+                            <span class="dog-status-pill <?= $hasActiveLiability ? 'dog-status--active' : 'dog-status--due-soon' ?>">
+                                <?= $hasActiveLiability ? '✓ Tierhalterhaftpflicht' : '○ Tierhalterhaftpflicht fehlt' ?>
+                            </span>
+                            <span class="dog-status-pill <?= $hasActiveHealth ? 'dog-status--active' : 'dog-status--neutral' ?>">
+                                <?= $hasActiveHealth ? '✓ Tierkrankenversicherung' : '○ Tierkrankenversicherung offen' ?>
+                            </span>
+                            <?php if ($monthlyInsuranceTotal > 0): ?>
+                                <span class="dog-meta-pill">
+                                    💶 Gesamt: <strong><?= number_format($monthlyInsuranceTotal, 2, ',', '.') ?> € / Mon.</strong>
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <?php if ($canWrite && (!$hasActiveLiability || !$hasActiveHealth)): ?>
+                            <div class="dog-inline-actions dog-ins-quick-add">
+                                <?php if (!$hasActiveLiability): ?>
+                                    <button type="button" class="btn btn-sm btn-outline js-open-insurance-modal" data-default-type="liability">
+                                        ➕ Haftpflicht anlegen
+                                    </button>
+                                <?php endif; ?>
+                                <?php if (!$hasActiveHealth): ?>
+                                    <button type="button" class="btn btn-sm btn-outline js-open-insurance-modal" data-default-type="health">
+                                        ➕ Krankenversicherung anlegen
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
                     <?php if (empty($insurances)): ?>
-                        <p class="text-muted dog-empty-note">Noch keine Versicherungspolicen hinterlegt (z. B. Haftpflicht, OP- oder Krankenversicherung).</p>
+                        <p class="text-muted dog-empty-note">Noch keine Versicherungspolicen hinterlegt (z. B. Tierhalterhaftpflicht oder Tierkrankenversicherung).</p>
                     <?php else: ?>
-                        <div class="dog-insurance-list">
-                            <?php foreach ($insurances as $ins): ?>
-                                <article class="dog-insurance-item">
-                                    <div class="dog-food-item-head">
-                                        <div>
-                                            <span class="dog-status-pill dog-status--neutral">
-                                                <?= htmlspecialchars($insuranceTypeLabels[$ins['insurance_type']] ?? (string)$ins['insurance_type'], ENT_QUOTES, 'UTF-8') ?>
-                                            </span>
-                                            <h3><?= htmlspecialchars((string)$ins['provider'], ENT_QUOTES, 'UTF-8') ?></h3>
-                                            <?php if (!empty($ins['tariff_name'])): ?>
-                                                <div class="text-muted dog-small-meta"><?= htmlspecialchars((string)$ins['tariff_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                        <?php if (empty($activeInsurances)): ?>
+                            <p class="text-muted dog-empty-note">Aktuell keine aktive Versicherungspolice hinterlegt.</p>
+                        <?php else: ?>
+                            <div class="dog-insurance-list">
+                                <?php foreach ($activeInsurances as $ins): ?>
+                                    <?php
+                                    $periodStart = formatGermanDate($ins['effective_start_date']);
+                                    $periodEnd = $ins['effective_end_date'] ? formatGermanDate($ins['effective_end_date']) : 'unbefristet';
+                                    ?>
+                                    <article class="dog-insurance-item">
+                                        <div class="dog-food-item-head">
+                                            <div>
+                                                <div class="dog-inline-actions">
+                                                    <span class="dog-status-pill dog-status--neutral">
+                                                        <?= htmlspecialchars($insuranceTypeLabels[$ins['insurance_type']] ?? (string)$ins['insurance_type'], ENT_QUOTES, 'UTF-8') ?>
+                                                    </span>
+                                                    <span class="dog-status-pill dog-status--active">Aktiv</span>
+                                                </div>
+                                                <h3><?= htmlspecialchars((string)$ins['effective_provider'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                                <?php if (!empty($ins['tariff_name'])): ?>
+                                                    <div class="text-muted dog-small-meta"><?= htmlspecialchars((string)$ins['tariff_name'], ENT_QUOTES, 'UTF-8') ?></div>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php if ($canWrite): ?>
+                                                <div class="dog-inline-actions">
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline js-edit-insurance"
+                                                            data-insurance="<?= htmlspecialchars(json_encode($ins, JSON_UNESCAPED_UNICODE) ?: '{}', ENT_QUOTES, 'UTF-8') ?>">
+                                                        ✏️
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline js-delete-insurance"
+                                                            data-insurance-id="<?= (int)$ins['id'] ?>">
+                                                        🗑️
+                                                    </button>
+                                                </div>
                                             <?php endif; ?>
                                         </div>
-                                        <?php if ($canWrite): ?>
-                                            <div class="dog-inline-actions">
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline js-edit-insurance"
-                                                        data-insurance="<?= htmlspecialchars(json_encode($ins, JSON_UNESCAPED_UNICODE) ?: '{}', ENT_QUOTES, 'UTF-8') ?>">
-                                                    ✏️
-                                                </button>
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline js-delete-insurance"
-                                                        data-insurance-id="<?= (int)$ins['id'] ?>">
-                                                    🗑️
-                                                </button>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
 
-                                    <dl class="dog-kv-list">
-                                        <?php if (!empty($ins['policy_number'])): ?>
-                                            <div><dt>Schein-Nr.</dt><dd class="dog-mono"><?= htmlspecialchars((string)$ins['policy_number'], ENT_QUOTES, 'UTF-8') ?></dd></div>
+                                        <dl class="dog-kv-list">
+                                            <?php if (!empty($ins['policy_number'])): ?>
+                                                <div><dt>Policen-Nr.</dt><dd class="dog-mono"><?= htmlspecialchars((string)$ins['policy_number'], ENT_QUOTES, 'UTF-8') ?></dd></div>
+                                            <?php endif; ?>
+                                            <?php if ($ins['effective_start_date'] !== null || $ins['effective_end_date'] !== null): ?>
+                                                <div><dt>Laufzeit</dt><dd><?= htmlspecialchars($periodStart . ' – ' . $periodEnd, ENT_QUOTES, 'UTF-8') ?></dd></div>
+                                            <?php endif; ?>
+                                            <?php if ($ins['effective_monthly_premium'] !== null): ?>
+                                                <div>
+                                                    <dt>Monatsbeitrag</dt>
+                                                    <dd>
+                                                        <strong><?= number_format((float)$ins['effective_monthly_premium'], 2, ',', '.') ?> € / Mon.</strong>
+                                                        <?php if (!empty($ins['premium_from_contract'])): ?>
+                                                            <span class="text-muted">(aus Bank-Vertrag)</span>
+                                                        <?php endif; ?>
+                                                    </dd>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($ins['coverage_amount'])): ?>
+                                                <div><dt>Deckungssumme</dt><dd><?= htmlspecialchars((string)$ins['coverage_amount'], ENT_QUOTES, 'UTF-8') ?></dd></div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($ins['deductible'])): ?>
+                                                <div><dt>Selbstbeteiligung</dt><dd><?= htmlspecialchars((string)$ins['deductible'], ENT_QUOTES, 'UTF-8') ?></dd></div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($ins['emergency_hotline'])): ?>
+                                                <div>
+                                                    <dt>Hotline</dt>
+                                                    <dd>
+                                                        <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$ins['emergency_hotline']), ENT_QUOTES, 'UTF-8') ?>">
+                                                            📞 <?= htmlspecialchars((string)$ins['emergency_hotline'], ENT_QUOTES, 'UTF-8') ?>
+                                                        </a>
+                                                    </dd>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($ins['contract_name'])): ?>
+                                                <div>
+                                                    <dt>Bank-Vertrag</dt>
+                                                    <dd>
+                                                        🏦 <?= htmlspecialchars((string)$ins['contract_name'], ENT_QUOTES, 'UTF-8') ?>
+                                                        (<?= number_format((float)$ins['contract_amount'], 2, ',', '.') ?> € / <?= htmlspecialchars((string)$ins['contract_frequency'], ENT_QUOTES, 'UTF-8') ?>)
+                                                    </dd>
+                                                </div>
+                                            <?php endif; ?>
+                                        </dl>
+                                        <?php if (!empty($ins['notes'])): ?>
+                                            <p class="text-muted dog-small-meta"><?= nl2br(htmlspecialchars((string)$ins['notes'], ENT_QUOTES, 'UTF-8')) ?></p>
                                         <?php endif; ?>
-                                        <?php if (!empty($ins['coverage_amount'])): ?>
-                                            <div><dt>Deckung</dt><dd><?= htmlspecialchars((string)$ins['coverage_amount'], ENT_QUOTES, 'UTF-8') ?></dd></div>
-                                        <?php endif; ?>
-                                        <?php if (!empty($ins['deductible'])): ?>
-                                            <div><dt>Selbstbeteiligung</dt><dd><?= htmlspecialchars((string)$ins['deductible'], ENT_QUOTES, 'UTF-8') ?></dd></div>
-                                        <?php endif; ?>
-                                        <?php if (!empty($ins['emergency_hotline'])): ?>
-                                            <div>
-                                                <dt>Hotline</dt>
-                                                <dd>
-                                                    <a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$ins['emergency_hotline']), ENT_QUOTES, 'UTF-8') ?>">
-                                                        📞 <?= htmlspecialchars((string)$ins['emergency_hotline'], ENT_QUOTES, 'UTF-8') ?>
-                                                    </a>
-                                                </dd>
+                                    </article>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($archivedInsurances)): ?>
+                            <details class="dog-rations-details dog-ins-history">
+                                <summary>Frühere / beendete Versicherungen (<?= count($archivedInsurances) ?>)</summary>
+                                <div class="dog-insurance-list">
+                                    <?php foreach ($archivedInsurances as $ins): ?>
+                                        <?php
+                                        $periodStart = formatGermanDate($ins['effective_start_date']);
+                                        $periodEnd = formatGermanDate($ins['effective_end_date']);
+                                        $statusLabel = $insuranceStatusLabels[$ins['effective_status']] ?? 'Beendet';
+                                        ?>
+                                        <article class="dog-insurance-item dog-insurance-item--archived">
+                                            <div class="dog-food-item-head">
+                                                <div>
+                                                    <div class="dog-inline-actions">
+                                                        <span class="dog-status-pill dog-status--neutral">
+                                                            <?= htmlspecialchars($insuranceTypeLabels[$ins['insurance_type']] ?? (string)$ins['insurance_type'], ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
+                                                        <span class="dog-status-pill dog-status--neutral"><?= htmlspecialchars($statusLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                                                    </div>
+                                                    <h3><?= htmlspecialchars((string)$ins['effective_provider'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                                    <div class="text-muted dog-small-meta">
+                                                        <?= htmlspecialchars($periodStart . ' – ' . $periodEnd, ENT_QUOTES, 'UTF-8') ?>
+                                                        <?php if (!empty($ins['policy_number'])): ?>
+                                                            &bull; Nr. <?= htmlspecialchars((string)$ins['policy_number'], ENT_QUOTES, 'UTF-8') ?>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                </div>
+                                                <?php if ($canWrite): ?>
+                                                    <div class="dog-inline-actions">
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline js-edit-insurance"
+                                                                data-insurance="<?= htmlspecialchars(json_encode($ins, JSON_UNESCAPED_UNICODE) ?: '{}', ENT_QUOTES, 'UTF-8') ?>">
+                                                            ✏️
+                                                        </button>
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline js-delete-insurance"
+                                                                data-insurance-id="<?= (int)$ins['id'] ?>">
+                                                            🗑️
+                                                        </button>
+                                                    </div>
+                                                <?php endif; ?>
                                             </div>
-                                        <?php endif; ?>
-                                        <?php if (!empty($ins['contract_name'])): ?>
-                                            <div>
-                                                <dt>Bank-Vertrag</dt>
-                                                <dd>
-                                                    🏦 <?= htmlspecialchars((string)$ins['contract_name'], ENT_QUOTES, 'UTF-8') ?>
-                                                    (<?= number_format((float)$ins['contract_amount'], 2, ',', '.') ?> € / <?= htmlspecialchars((string)$ins['contract_frequency'], ENT_QUOTES, 'UTF-8') ?>)
-                                                </dd>
-                                            </div>
-                                        <?php endif; ?>
-                                    </dl>
-                                    <?php if (!empty($ins['notes'])): ?>
-                                        <p class="text-muted dog-small-meta"><?= nl2br(htmlspecialchars((string)$ins['notes'], ENT_QUOTES, 'UTF-8')) ?></p>
-                                    <?php endif; ?>
-                                </article>
-                            <?php endforeach; ?>
-                        </div>
+                                        </article>
+                                    <?php endforeach; ?>
+                                </div>
+                            </details>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </section>
 
@@ -1223,22 +1355,61 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <label for="ins-type">Versicherungsart</label>
                     <select id="ins-type" name="insurance_type" class="form-control">
                         <option value="liability">Tierhalterhaftpflicht</option>
-                        <option value="health">Krankenvollversicherung</option>
+                        <option value="health">Tierkrankenversicherung</option>
                         <option value="surgery">OP-Versicherung</option>
                         <option value="other">Sonstige Versicherung</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="ins-provider">Versicherer *</label>
-                    <input type="text" id="ins-provider" name="provider" class="form-control" required placeholder="z. B. Barmenia, Agila, HanseMerkur">
+                    <label for="ins-status">Status</label>
+                    <select id="ins-status" name="status" class="form-control">
+                        <option value="active">Aktiv</option>
+                        <option value="cancelled">Gekündigt</option>
+                        <option value="ended">Beendet (Historie)</option>
+                    </select>
+                </div>
+                <div class="form-group dog-col-span-2">
+                    <label for="ins-bank-contract">Verknüpfung zu Bank-Vertrag (optional – verhindert doppelte Pflege)</label>
+                    <select id="ins-bank-contract" name="bank_contract_id" class="form-control">
+                        <option value="">— Keine Verknüpfung —</option>
+                        <?php foreach ($bankContracts as $bc): ?>
+                            <option value="<?= (int)$bc['id'] ?>"
+                                    data-provider="<?= htmlspecialchars((string)($bc['auftraggeber'] ?: $bc['name']), ENT_QUOTES, 'UTF-8') ?>"
+                                    data-amount="<?= htmlspecialchars((string)$bc['betrag'], ENT_QUOTES, 'UTF-8') ?>"
+                                    data-frequency="<?= htmlspecialchars((string)$bc['frequenz'], ENT_QUOTES, 'UTF-8') ?>"
+                                    data-start="<?= htmlspecialchars((string)($bc['start_datum'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                    data-end="<?= htmlspecialchars((string)($bc['end_datum'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+                                    data-status="<?= htmlspecialchars((string)$bc['status'], ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string)$bc['name'], ENT_QUOTES, 'UTF-8') ?>
+                                (<?= number_format((float)$bc['betrag'], 2, ',', '.') ?> € / <?= htmlspecialchars((string)$bc['frequenz'], ENT_QUOTES, 'UTF-8') ?><?= $bc['status'] !== 'aktiv' ? ' · ' . htmlspecialchars((string)$bc['status'], ENT_QUOTES, 'UTF-8') : '' ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <div id="ins-contract-preview" class="dog-contract-preview hidden"></div>
+                </div>
+                <div class="form-group">
+                    <label for="ins-provider">Versicherungsgesellschaft</label>
+                    <input type="text" id="ins-provider" name="provider" class="form-control" placeholder="z. B. Barmenia, Agila, HanseMerkur">
                 </div>
                 <div class="form-group">
                     <label for="ins-tariff">Tarifname</label>
                     <input type="text" id="ins-tariff" name="tariff_name" class="form-control">
                 </div>
                 <div class="form-group">
-                    <label for="ins-policy">Versicherungsschein-Nr.</label>
+                    <label for="ins-policy">Policen- / Versicherungsschein-Nr.</label>
                     <input type="text" id="ins-policy" name="policy_number" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="ins-monthly-premium">Monatlicher Beitrag (€, falls ohne Vertrag)</label>
+                    <input type="text" id="ins-monthly-premium" name="monthly_premium" inputmode="decimal" class="form-control" placeholder="z. B. 14,90">
+                </div>
+                <div class="form-group">
+                    <label for="ins-start-date">Laufzeit Beginn</label>
+                    <input type="date" id="ins-start-date" name="start_date" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label for="ins-end-date">Laufzeit Ende (optional)</label>
+                    <input type="date" id="ins-end-date" name="end_date" class="form-control">
                 </div>
                 <div class="form-group">
                     <label for="ins-coverage">Deckungssumme</label>
@@ -1248,21 +1419,9 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <label for="ins-deductible">Selbstbeteiligung</label>
                     <input type="text" id="ins-deductible" name="deductible" class="form-control" placeholder="z. B. 150 € / 20 %">
                 </div>
-                <div class="form-group">
+                <div class="form-group dog-col-span-2">
                     <label for="ins-hotline">Notfall-Hotline</label>
                     <input type="tel" id="ins-hotline" name="emergency_hotline" class="form-control">
-                </div>
-                <div class="form-group">
-                    <label for="ins-bank-contract">Verknüpfung zu Bank-Vertrag (optional)</label>
-                    <select id="ins-bank-contract" name="bank_contract_id" class="form-control">
-                        <option value="">— Keine Verknüpfung —</option>
-                        <?php foreach ($bankContracts as $bc): ?>
-                            <option value="<?= (int)$bc['id'] ?>">
-                                <?= htmlspecialchars((string)$bc['name'], ENT_QUOTES, 'UTF-8') ?>
-                                (<?= number_format((float)$bc['betrag'], 2, ',', '.') ?> € / <?= htmlspecialchars((string)$bc['frequenz'], ENT_QUOTES, 'UTF-8') ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
                 </div>
             </div>
 
