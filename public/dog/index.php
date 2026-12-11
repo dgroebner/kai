@@ -442,18 +442,22 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <?php endif; ?>
                     <div class="dog-journal-spotlight-text">
                         <div class="dog-journal-spotlight-meta">
-                            <span class="dog-status-pill dog-status--neutral">
+                            <span class="dog-status-pill dog-status--neutral dog-nowrap">
                                 <?= $latestMood['icon'] ?> <?= htmlspecialchars($latestMood['label'], ENT_QUOTES, 'UTF-8') ?>
                             </span>
-                            <span class="text-muted dog-small-meta">
+                            <span class="text-muted dog-small-meta dog-nowrap">
                                 <?= htmlspecialchars(formatGermanDate((string)$latestJournalEntry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
-                                <?php if ($latestEntryAge !== null && $latestEntryAge['days'] !== null): ?>
-                                    &bull; 🎂 <?= htmlspecialchars($latestEntryAge['label'], ENT_QUOTES, 'UTF-8') ?>
-                                <?php endif; ?>
-                                <?php if (!empty($latestJournalEntry['author_name'])): ?>
-                                    &bull; ✍️ <?= htmlspecialchars((string)$latestJournalEntry['author_name'], ENT_QUOTES, 'UTF-8') ?>
-                                <?php endif; ?>
                             </span>
+                            <?php if ($latestEntryAge !== null && $latestEntryAge['days'] !== null): ?>
+                                <span class="text-muted dog-small-meta dog-nowrap">
+                                    🎂 <?= htmlspecialchars($latestEntryAge['label'], ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if (!empty($latestJournalEntry['author_name'])): ?>
+                                <span class="text-muted dog-small-meta dog-nowrap">
+                                    ✍️ <?= htmlspecialchars((string)$latestJournalEntry['author_name'], ENT_QUOTES, 'UTF-8') ?>
+                                </span>
+                            <?php endif; ?>
                         </div>
                         <?php if (!empty($latestJournalEntry['title'])): ?>
                             <h3 class="dog-journal-spotlight-title"><?= htmlspecialchars((string)$latestJournalEntry['title'], ENT_QUOTES, 'UTF-8') ?></h3>
@@ -1158,16 +1162,18 @@ if ($profile !== null && !empty($profile['vet_website'])) {
 
                                 <div class="dog-journal-body">
                                     <div class="dog-journal-meta-top">
-                                        <span class="dog-status-pill dog-status--neutral">
+                                        <span class="dog-status-pill dog-status--neutral dog-nowrap">
                                             <?= $moodInfo['icon'] ?> <?= htmlspecialchars($moodInfo['label'], ENT_QUOTES, 'UTF-8') ?>
                                         </span>
-                                        <span class="text-muted dog-small-meta">
+                                        <span class="text-muted dog-small-meta dog-nowrap">
                                             <?= htmlspecialchars(formatGermanDate((string)$entry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
-                                            <?php if ($entryAge !== null && $entryAge['days'] !== null): ?>
-                                                &bull; 🎂 <?= htmlspecialchars($entryAge['label'], ENT_QUOTES, 'UTF-8') ?>
-                                            <?php endif; ?>
                                         </span>
                                     </div>
+                                    <?php if ($entryAge !== null && $entryAge['days'] !== null): ?>
+                                        <div class="dog-journal-age-line text-muted dog-small-meta">
+                                            🎂 <?= htmlspecialchars($entryAge['label'], ENT_QUOTES, 'UTF-8') ?>
+                                        </div>
+                                    <?php endif; ?>
 
                                     <?php if (!empty($entry['title'])): ?>
                                         <h3 class="dog-journal-title"><?= htmlspecialchars((string)$entry['title'], ENT_QUOTES, 'UTF-8') ?></h3>
