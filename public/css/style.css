@@ -14015,6 +14015,11 @@ body.wisdom-modal-open {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+.dog-nowrap {
+    white-space: nowrap;
+    display: inline-block;
+}
+
 .btn-danger-outline {
     border: 1px solid var(--color-red);
     color: var(--color-red);
