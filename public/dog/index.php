@@ -411,22 +411,33 @@ if ($profile !== null && !empty($profile['vet_website'])) {
             <?php else: ?>
                 <?php
                 $latestMood = $journalMoodMeta[$latestJournalEntry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
-                $latestHasPhoto = !empty($latestJournalEntry['photo_path']);
+                $latestPhotos = $latestJournalEntry['photos'] ?? [];
+                $latestGalleryUrls = array_map(
+                    static fn(array $p): string => !empty($p['id'])
+                        ? 'media.php?type=journal&photo_id=' . (int)$p['id']
+                        : 'media.php?type=journal&id=' . (int)$latestJournalEntry['id'],
+                    $latestPhotos
+                );
                 $latestEntryAge = !empty($profile['birth_date'])
                     ? $calculator->calculateAge((string)$profile['birth_date'], (string)$latestJournalEntry['entry_date'])
                     : null;
                 ?>
                 <div class="dog-journal-spotlight-body">
-                    <?php if ($latestHasPhoto): ?>
+                    <?php if (!empty($latestGalleryUrls)): ?>
                         <button type="button"
                                 class="dog-journal-spotlight-thumb-btn js-open-journal-photo"
-                                data-photo-url="media.php?type=journal&amp;id=<?= (int)$latestJournalEntry['id'] ?>"
+                                data-photo-url="<?= htmlspecialchars($latestGalleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
+                                data-photo-gallery="<?= htmlspecialchars(json_encode($latestGalleryUrls, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>"
+                                data-photo-index="0"
                                 data-photo-title="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: $latestMood['label']), ENT_QUOTES, 'UTF-8') ?>"
                                 data-read-interactive="1"
                                 aria-label="Foto vergrößern">
-                            <img src="media.php?type=journal&amp;id=<?= (int)$latestJournalEntry['id'] ?>"
+                            <img src="<?= htmlspecialchars($latestGalleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
                                  alt="<?= htmlspecialchars((string)($latestJournalEntry['title'] ?: 'Tagebuch-Foto'), ENT_QUOTES, 'UTF-8') ?>"
                                  class="dog-journal-spotlight-thumb">
+                            <?php if (count($latestGalleryUrls) > 1): ?>
+                                <span class="dog-photo-count-badge">+<?= count($latestGalleryUrls) - 1 ?></span>
+                            <?php endif; ?>
                         </button>
                     <?php endif; ?>
                     <div class="dog-journal-spotlight-text">
@@ -1093,24 +1104,56 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                         <?php foreach ($journalEntries as $entry): ?>
                             <?php
                             $moodInfo = $journalMoodMeta[$entry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
-                            $hasPhoto = !empty($entry['photo_path']);
+                            $photos = $entry['photos'] ?? [];
+                            $galleryUrls = array_map(
+                                static fn(array $p): string => !empty($p['id'])
+                                    ? 'media.php?type=journal&photo_id=' . (int)$p['id']
+                                    : 'media.php?type=journal&id=' . (int)$entry['id'],
+                                $photos
+                            );
+                            $galleryJson = htmlspecialchars(json_encode($galleryUrls, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8');
+                            $entryTitleSafe = htmlspecialchars((string)($entry['title'] ?: $moodInfo['label']), ENT_QUOTES, 'UTF-8');
                             $entryAge = !empty($profile['birth_date'])
                                 ? $calculator->calculateAge((string)$profile['birth_date'], (string)$entry['entry_date'])
                                 : null;
                             ?>
                             <article class="dog-journal-card">
-                                <?php if ($hasPhoto): ?>
+                                <?php if (!empty($galleryUrls)): ?>
                                     <button type="button"
                                             class="dog-journal-photo-btn js-open-journal-photo"
-                                            data-photo-url="media.php?type=journal&amp;id=<?= (int)$entry['id'] ?>"
-                                            data-photo-title="<?= htmlspecialchars((string)($entry['title'] ?: $moodInfo['label']), ENT_QUOTES, 'UTF-8') ?>"
+                                            data-photo-url="<?= htmlspecialchars($galleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
+                                            data-photo-gallery="<?= $galleryJson ?>"
+                                            data-photo-index="0"
+                                            data-photo-title="<?= $entryTitleSafe ?>"
                                             data-read-interactive="1"
                                             aria-label="Foto vergrößern">
-                                        <img src="media.php?type=journal&amp;id=<?= (int)$entry['id'] ?>"
+                                        <img src="<?= htmlspecialchars($galleryUrls[0], ENT_QUOTES, 'UTF-8') ?>"
                                              alt="<?= htmlspecialchars((string)($entry['title'] ?: 'Tagebuch-Foto'), ENT_QUOTES, 'UTF-8') ?>"
                                              loading="lazy"
                                              class="dog-journal-photo">
+                                        <?php if (count($galleryUrls) > 1): ?>
+                                            <span class="dog-photo-count-badge">📷 <?= count($galleryUrls) ?></span>
+                                        <?php endif; ?>
                                     </button>
+                                    <?php if (count($galleryUrls) > 1): ?>
+                                        <div class="dog-journal-thumbs-strip">
+                                            <?php foreach ($galleryUrls as $idx => $gUrl): ?>
+                                                <button type="button"
+                                                        class="dog-journal-mini-thumb-btn js-open-journal-photo"
+                                                        data-photo-url="<?= htmlspecialchars($gUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-photo-gallery="<?= $galleryJson ?>"
+                                                        data-photo-index="<?= $idx ?>"
+                                                        data-photo-title="<?= $entryTitleSafe ?>"
+                                                        data-read-interactive="1"
+                                                        aria-label="Foto <?= $idx + 1 ?> anzeigen">
+                                                    <img src="<?= htmlspecialchars($gUrl, ENT_QUOTES, 'UTF-8') ?>"
+                                                         alt="Foto <?= $idx + 1 ?>"
+                                                         loading="lazy"
+                                                         class="dog-journal-mini-thumb">
+                                                </button>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 <?php endif; ?>
 
                                 <div class="dog-journal-body">
@@ -1675,19 +1718,15 @@ if ($profile !== null && !empty($profile['vet_website'])) {
             </div>
 
             <div class="form-group">
-                <label>Foto (optional – wird platzsparend skaliert)</label>
+                <label>Fotos (max. 5 – werden platzsparend skaliert)</label>
                 <div class="dog-journal-upload-row">
                     <label class="btn btn-outline btn-sm dog-file-label">
-                        📷 Foto wählen / aufnehmen
-                        <input type="file" id="journal-photo-input" accept="image/jpeg,image/png,image/webp" class="dog-hidden-input" data-read-interactive="1">
+                        📷 Fotos wählen / aufnehmen
+                        <input type="file" id="journal-photo-input" accept="image/jpeg,image/png,image/webp" multiple class="dog-hidden-input" data-read-interactive="1">
                     </label>
-                    <button type="button" id="journal-remove-photo-btn" class="btn btn-sm btn-outline hidden js-remove-journal-photo" data-read-interactive="1">
-                        🗑️ Foto entfernen
-                    </button>
+                    <span id="journal-photo-counter" class="text-muted dog-small-meta">0 / 5 Fotos</span>
                 </div>
-                <div id="journal-photo-preview-wrap" class="dog-journal-preview hidden">
-                    <img id="journal-photo-preview-img" src="" alt="Vorschau">
-                </div>
+                <div id="journal-photo-preview-grid" class="dog-journal-preview-grid hidden"></div>
             </div>
 
             <div class="dog-modal-footer">
@@ -1709,6 +1748,11 @@ if ($profile !== null && !empty($profile['vet_website'])) {
         </div>
         <div class="modal-body dog-modal-body dog-tax-tag-preview">
             <img id="journal-lightbox-img" src="" alt="Tagebuch-Foto" class="dog-journal-lightbox-img">
+            <div id="journal-lightbox-nav" class="dog-lightbox-nav hidden">
+                <button type="button" class="btn btn-sm btn-outline js-lightbox-prev" data-read-interactive="1">◀ Vorheriges</button>
+                <span id="journal-lightbox-counter" class="text-muted dog-small-meta"></span>
+                <button type="button" class="btn btn-sm btn-outline js-lightbox-next" data-read-interactive="1">Nächstes ▶</button>
+            </div>
         </div>
     </div>
 </div>

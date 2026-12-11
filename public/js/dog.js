@@ -7,7 +7,11 @@
     'use strict';
 
     const API_URL = 'api.php';
-    let pendingJournalPhotoBase64 = '';
+    const MAX_JOURNAL_PHOTOS = 5;
+    // Einträge: { kind: 'existing', id: number, src: string } | { kind: 'new', base64: string, src: string }
+    let journalPhotosState = [];
+    let lightboxGallery = [];
+    let lightboxIndex = 0;
     let pendingJournalAiSuggestion = null;
 
     function showToast(message, isError = false) {
@@ -550,10 +554,9 @@
                 form.reset();
                 document.getElementById('journal-id').value = '';
                 document.getElementById('journal-date').value = new Date().toISOString().slice(0, 10);
-                document.getElementById('journal-remove-photo').value = '0';
             }
-            pendingJournalPhotoBase64 = '';
-            setJournalPhotoPreview('', false);
+            journalPhotosState = [];
+            renderJournalPhotoPreviews();
             resetJournalAiSuggestion();
             openModal('dog-journal-modal');
             return;
@@ -568,14 +571,16 @@
                 document.getElementById('journal-mood').value = entry.mood || 'happy';
                 document.getElementById('journal-title').value = entry.title || '';
                 document.getElementById('journal-content').value = entry.content || '';
-                document.getElementById('journal-remove-photo').value = '0';
-                pendingJournalPhotoBase64 = '';
+                const photos = Array.isArray(entry.photos) ? entry.photos : [];
+                journalPhotosState = photos.map((p) => ({
+                    kind: 'existing',
+                    id: Number(p.id || 0),
+                    src: p.id
+                        ? `media.php?type=journal&photo_id=${encodeURIComponent(String(p.id))}`
+                        : `media.php?type=journal&id=${encodeURIComponent(String(entry.id))}`,
+                }));
+                renderJournalPhotoPreviews();
                 resetJournalAiSuggestion();
-                if (entry.photo_path && entry.id) {
-                    setJournalPhotoPreview(`media.php?type=journal&id=${encodeURIComponent(String(entry.id))}`, true);
-                } else {
-                    setJournalPhotoPreview('', false);
-                }
                 openModal('dog-journal-modal');
             } catch (_) {
                 showToast('Tagebuch-Eintrag konnte nicht geladen werden.', true);
@@ -684,30 +689,54 @@
             return;
         }
 
-        if (target.closest('.js-remove-journal-photo')) {
-            pendingJournalPhotoBase64 = '';
-            document.getElementById('journal-remove-photo').value = '1';
-            const inputEl = document.getElementById('journal-photo-input');
-            if (inputEl instanceof HTMLInputElement) {
-                inputEl.value = '';
+        const removeJournalPhotoItem = target.closest('.js-remove-journal-photo-item');
+        if (removeJournalPhotoItem) {
+            const idx = parseInt(removeJournalPhotoItem.getAttribute('data-photo-idx') || '-1', 10);
+            if (idx >= 0 && idx < journalPhotosState.length) {
+                journalPhotosState.splice(idx, 1);
+                renderJournalPhotoPreviews();
             }
-            setJournalPhotoPreview('', false);
             return;
         }
 
         const photoBtn = target.closest('.js-open-journal-photo');
         if (photoBtn) {
-            const url = photoBtn.getAttribute('data-photo-url') || '';
+            const fallbackUrl = photoBtn.getAttribute('data-photo-url') || '';
             const title = photoBtn.getAttribute('data-photo-title') || 'Tagebuch-Foto';
-            const img = document.getElementById('journal-lightbox-img');
-            const titleEl = document.getElementById('journal-lightbox-title');
-            if (img instanceof HTMLImageElement && url) {
-                img.src = url;
+            let gallery = [];
+            try {
+                gallery = JSON.parse(photoBtn.getAttribute('data-photo-gallery') || '[]');
+            } catch (_) {
+                gallery = [];
             }
+            if (!Array.isArray(gallery) || gallery.length === 0) {
+                gallery = fallbackUrl ? [fallbackUrl] : [];
+            }
+            lightboxGallery = gallery;
+            lightboxIndex = Math.max(0, Math.min(gallery.length - 1, parseInt(photoBtn.getAttribute('data-photo-index') || '0', 10)));
+
+            const titleEl = document.getElementById('journal-lightbox-title');
             if (titleEl) {
                 titleEl.textContent = title;
             }
+            renderLightboxSlide();
             openModal('dog-journal-lightbox');
+            return;
+        }
+
+        if (target.closest('.js-lightbox-prev')) {
+            if (lightboxGallery.length > 1) {
+                lightboxIndex = (lightboxIndex - 1 + lightboxGallery.length) % lightboxGallery.length;
+                renderLightboxSlide();
+            }
+            return;
+        }
+
+        if (target.closest('.js-lightbox-next')) {
+            if (lightboxGallery.length > 1) {
+                lightboxIndex = (lightboxIndex + 1) % lightboxGallery.length;
+                renderLightboxSlide();
+            }
         }
     });
 
@@ -722,21 +751,49 @@
         }
     }
 
-    function setJournalPhotoPreview(src, show) {
-        const wrap = document.getElementById('journal-photo-preview-wrap');
-        const img = document.getElementById('journal-photo-preview-img');
-        const removeBtn = document.getElementById('journal-remove-photo-btn');
-        if (!wrap || !img || !removeBtn) {
+    function renderJournalPhotoPreviews() {
+        const grid = document.getElementById('journal-photo-preview-grid');
+        const counter = document.getElementById('journal-photo-counter');
+        if (counter) {
+            counter.textContent = `${journalPhotosState.length} / ${MAX_JOURNAL_PHOTOS} Fotos`;
+        }
+        if (!grid) {
             return;
         }
-        if (show && src) {
-            img.src = src;
-            wrap.classList.remove('hidden');
-            removeBtn.classList.remove('hidden');
-        } else {
-            img.src = '';
-            wrap.classList.add('hidden');
-            removeBtn.classList.add('hidden');
+        if (journalPhotosState.length === 0) {
+            grid.innerHTML = '';
+            grid.classList.add('hidden');
+            return;
+        }
+        grid.classList.remove('hidden');
+        grid.innerHTML = journalPhotosState.map((item, idx) => `
+            <div class="dog-journal-preview-item">
+                <img src="${KaiHtml.escape(item.src)}" alt="Foto ${idx + 1}">
+                <button type="button"
+                        class="dog-journal-preview-remove js-remove-journal-photo-item"
+                        data-photo-idx="${idx}"
+                        data-read-interactive="1"
+                        title="Foto entfernen"
+                        aria-label="Foto entfernen">&times;</button>
+            </div>
+        `).join('');
+    }
+
+    function renderLightboxSlide() {
+        const img = document.getElementById('journal-lightbox-img');
+        const nav = document.getElementById('journal-lightbox-nav');
+        const counter = document.getElementById('journal-lightbox-counter');
+        if (img instanceof HTMLImageElement && lightboxGallery[lightboxIndex]) {
+            img.src = lightboxGallery[lightboxIndex];
+        }
+        if (nav && counter) {
+            if (lightboxGallery.length > 1) {
+                nav.classList.remove('hidden');
+                counter.textContent = `${lightboxIndex + 1} / ${lightboxGallery.length}`;
+            } else {
+                nav.classList.add('hidden');
+                counter.textContent = '';
+            }
         }
     }
 
@@ -791,15 +848,34 @@
             return;
         }
 
-        // Tagebuch-Foto auswählen & clientseitig auf max. 1280 px skalieren
-        if (target.id === 'journal-photo-input' && target instanceof HTMLInputElement && target.files?.[0]) {
+        // Tagebuch-Fotos auswählen (bis zu 5) & clientseitig auf max. 1280 px skalieren
+        if (target.id === 'journal-photo-input' && target instanceof HTMLInputElement && target.files?.length) {
+            const files = Array.from(target.files);
+            const remaining = MAX_JOURNAL_PHOTOS - journalPhotosState.length;
+            if (remaining <= 0) {
+                showToast(`Es sind maximal ${MAX_JOURNAL_PHOTOS} Fotos pro Eintrag möglich.`, true);
+                target.value = '';
+                return;
+            }
+
+            if (files.length > remaining) {
+                showToast(`Nur ${remaining} weitere(s) Foto(s) übernommen (Limit: ${MAX_JOURNAL_PHOTOS}).`, true);
+            }
+
             try {
-                const imgData = await readAndCompressImage(target.files[0], 1280);
-                pendingJournalPhotoBase64 = imgData.base64;
-                document.getElementById('journal-remove-photo').value = '0';
-                setJournalPhotoPreview(imgData.dataUrl, true);
+                for (const file of files.slice(0, remaining)) {
+                    const imgData = await readAndCompressImage(file, 1280);
+                    journalPhotosState.push({
+                        kind: 'new',
+                        base64: imgData.base64,
+                        src: imgData.dataUrl,
+                    });
+                }
+                renderJournalPhotoPreviews();
             } catch (err) {
                 showToast(err.message || 'Foto konnte nicht verarbeitet werden.', true);
+            } finally {
+                target.value = '';
             }
             return;
         }
@@ -1001,8 +1077,12 @@
                 mood: fd.get('mood'),
                 title: fd.get('title'),
                 content: fd.get('content'),
-                remove_photo: fd.get('remove_photo') === '1' ? 1 : 0,
-                photo_base64: pendingJournalPhotoBase64 || '',
+                keep_photo_ids: journalPhotosState
+                    .filter((item) => item.kind === 'existing' && item.id > 0)
+                    .map((item) => item.id),
+                new_photos_base64: journalPhotosState
+                    .filter((item) => item.kind === 'new' && item.base64)
+                    .map((item) => item.base64),
             };
 
             const res = await KaiHttp.postJson(API_URL, payload);

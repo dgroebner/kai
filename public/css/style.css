@@ -14494,6 +14494,104 @@ body.wisdom-modal-open {
     }
 }
 
+.dog-journal-spotlight-thumb-btn,
+.dog-journal-photo-btn {
+    position: relative;
+}
+
+.dog-photo-count-badge {
+    position: absolute;
+    right: 0.45rem;
+    bottom: 0.45rem;
+    background: rgba(15, 23, 42, 0.85);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.dog-journal-thumbs-strip {
+    display: flex;
+    gap: 0.35rem;
+    padding: 0.45rem 0.65rem 0;
+    flex-wrap: wrap;
+}
+
+.dog-journal-mini-thumb-btn {
+    border: 1px solid var(--bg-surface-hover);
+    padding: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #0b1220;
+    cursor: pointer;
+}
+
+.dog-journal-mini-thumb {
+    width: 48px;
+    height: 48px;
+    object-fit: cover;
+    display: block;
+}
+
+.dog-journal-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.65rem;
+}
+
+.dog-journal-preview-grid.hidden {
+    display: none;
+}
+
+.dog-journal-preview-item {
+    position: relative;
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--bg-surface-hover);
+    aspect-ratio: 1 / 1;
+}
+
+.dog-journal-preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.dog-journal-preview-remove {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(15, 23, 42, 0.85);
+    color: #fff;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dog-lightbox-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.dog-lightbox-nav.hidden {
+    display: none;
+}
+
 .dog-food-item,
 .dog-insurance-item {
     padding: 0.95rem;

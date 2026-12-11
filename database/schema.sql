@@ -1594,3 +1594,13 @@ CREATE TABLE IF NOT EXISTS `dog_journal_entries` (
     INDEX `idx_dje_dog_date` (`dog_id`, `entry_date`, `id`),
     CONSTRAINT `fk_dje_dog` FOREIGN KEY (`dog_id`) REFERENCES `dog_profiles`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `dog_journal_photos` (
+    `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `entry_id` INT UNSIGNED NOT NULL,
+    `photo_path` VARCHAR(255) NOT NULL,
+    `sort_order` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_djp_entry` (`entry_id`, `sort_order`, `id`),
+    CONSTRAINT `fk_djp_entry` FOREIGN KEY (`entry_id`) REFERENCES `dog_journal_entries`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

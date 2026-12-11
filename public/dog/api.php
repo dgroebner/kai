@@ -421,23 +421,61 @@ try {
                 Auth::sendJsonError(404, 'Tagebuch-Eintrag nicht gefunden.');
             }
 
-            $photoPath = $existingEntry['photo_path'] ?? null;
-            $removePhoto = !empty($input['remove_photo']);
-            $base64Photo = trim((string)($input['photo_base64'] ?? ''));
-
-            if ($base64Photo !== '') {
-                try {
-                    $photoPath = $photoStorage->saveBase64Photo(
-                        $base64Photo,
-                        is_string($photoPath) ? $photoPath : null
-                    );
-                } catch (\Exception $e) {
-                    Auth::sendJsonError(400, $e->getMessage());
+            $keepPhotoIds = [];
+            if (is_array($input['keep_photo_ids'] ?? null)) {
+                foreach ($input['keep_photo_ids'] as $pid) {
+                    $validPid = filter_var($pid, FILTER_VALIDATE_INT);
+                    if ($validPid !== false && $validPid > 0) {
+                        $keepPhotoIds[] = (int)$validPid;
+                    }
                 }
-            } elseif ($removePhoto && is_string($photoPath) && $photoPath !== '') {
-                $photoStorage->deleteFile($photoPath);
-                $photoPath = null;
             }
+
+            $newPhotosBase64 = [];
+            if (is_array($input['new_photos_base64'] ?? null)) {
+                foreach ($input['new_photos_base64'] as $b64) {
+                    $clean = trim((string)$b64);
+                    if ($clean !== '') {
+                        $newPhotosBase64[] = $clean;
+                    }
+                }
+            }
+
+            $existingPhotos = $existingEntry['photos'] ?? [];
+            $keptPaths = [];
+            $pathsToDelete = [];
+
+            foreach ($existingPhotos as $ep) {
+                $epId = (int)($ep['id'] ?? 0);
+                $epPath = (string)($ep['photo_path'] ?? '');
+                if ($epPath === '') {
+                    continue;
+                }
+                if ($epId > 0 && in_array($epId, $keepPhotoIds, true)) {
+                    $keptPaths[] = $epPath;
+                } else {
+                    $pathsToDelete[] = $epPath;
+                }
+            }
+
+            if (count($keptPaths) + count($newPhotosBase64) > JournalRepository::MAX_PHOTOS_PER_ENTRY) {
+                Auth::sendJsonError(400, 'Es sind maximal ' . JournalRepository::MAX_PHOTOS_PER_ENTRY . ' Bilder pro Eintrag erlaubt.');
+            }
+
+            $savedNewPaths = [];
+            try {
+                foreach ($newPhotosBase64 as $b64) {
+                    $savedNewPaths[] = $photoStorage->saveBase64Photo($b64);
+                }
+            } catch (\Exception $e) {
+                foreach ($savedNewPaths as $tmpPath) {
+                    $photoStorage->deleteFile($tmpPath);
+                }
+                Auth::sendJsonError(400, $e->getMessage());
+            }
+
+            $finalPhotoPaths = array_merge($keptPaths, $savedNewPaths);
+            $leadPhotoPath = $finalPhotoPaths[0] ?? null;
 
             $authorEmail = isset($_SESSION['user_email']) ? (string)$_SESSION['user_email'] : null;
             $authorName = isset($_SESSION['user_name']) && trim((string)$_SESSION['user_name']) !== ''
@@ -447,11 +485,16 @@ try {
             $savedId = $journalRepo->saveEntry(
                 (int)$profile['id'],
                 $input,
-                is_string($photoPath) ? $photoPath : null,
+                $leadPhotoPath,
                 $authorEmail,
                 $authorName,
                 $entryId
             );
+            $journalRepo->syncEntryPhotos($savedId, $finalPhotoPaths);
+
+            foreach ($pathsToDelete as $oldPath) {
+                $photoStorage->deleteFile($oldPath);
+            }
 
             $title = trim((string)($input['title'] ?? ''));
             $logMsg = $title !== '' ? ('Neuer Tagebuch-Moment: ' . $title) : 'Neuer Tagebuch-Moment festgehalten';
@@ -507,11 +550,19 @@ try {
                 Auth::sendJsonError(404, 'Tagebuch-Eintrag nicht gefunden.');
             }
 
-            if ($journalRepo->deleteEntry((int)$entryId, (int)$profile['id']) && !empty($entry['photo_path'])) {
-                (new JournalPhotoStorageService())->deleteFile((string)$entry['photo_path']);
+            if ($journalRepo->deleteEntry((int)$entryId, (int)$profile['id'])) {
+                $photoStorage = new JournalPhotoStorageService();
+                foreach ($entry['photos'] ?? [] as $p) {
+                    if (!empty($p['photo_path'])) {
+                        $photoStorage->deleteFile((string)$p['photo_path']);
+                    }
+                }
+                if (!empty($entry['photo_path'])) {
+                    $photoStorage->deleteFile((string)$entry['photo_path']);
+                }
             }
 
-            echo json_encode(['success' => true, 'message' => 'Tagebuch-Eintrag inkl. Foto gelöscht.']);
+            echo json_encode(['success' => true, 'message' => 'Tagebuch-Eintrag inkl. Fotos gelöscht.']);
             break;
         }
 

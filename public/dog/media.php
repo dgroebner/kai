@@ -30,24 +30,36 @@ try {
     $file = null;
 
     if ($type === 'journal') {
-        $entryId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-        if (!$entryId) {
-            http_response_code(400);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo 'Ungültige Eintrags-ID.';
-            exit;
-        }
-
         $journalRepo = new JournalRepository();
-        $entry = $journalRepo->getEntryById((int)$entryId, (int)$profile['id']);
-        if ($entry === null || empty($entry['photo_path'])) {
-            http_response_code(404);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo 'Kein Foto vorhanden.';
-            exit;
-        }
+        $photoId = filter_var($_GET['photo_id'] ?? null, FILTER_VALIDATE_INT);
 
-        $file = (new JournalPhotoStorageService())->getFileForDelivery((string)$entry['photo_path']);
+        if ($photoId && $photoId > 0) {
+            $photo = $journalRepo->getPhotoById((int)$photoId, (int)$profile['id']);
+            if ($photo === null || empty($photo['photo_path'])) {
+                http_response_code(404);
+                header('Content-Type: text/plain; charset=utf-8');
+                echo 'Foto nicht gefunden.';
+                exit;
+            }
+            $file = (new JournalPhotoStorageService())->getFileForDelivery((string)$photo['photo_path']);
+        } else {
+            $entryId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+            if (!$entryId) {
+                http_response_code(400);
+                header('Content-Type: text/plain; charset=utf-8');
+                echo 'Ungültige Eintrags-ID.';
+                exit;
+            }
+            $entry = $journalRepo->getEntryById((int)$entryId, (int)$profile['id']);
+            $leadPath = $entry['photos'][0]['photo_path'] ?? ($entry['photo_path'] ?? null);
+            if ($entry === null || empty($leadPath)) {
+                http_response_code(404);
+                header('Content-Type: text/plain; charset=utf-8');
+                echo 'Kein Foto vorhanden.';
+                exit;
+            }
+            $file = (new JournalPhotoStorageService())->getFileForDelivery((string)$leadPath);
+        }
     } else {
         if (empty($profile['tax_tag_image_path'])) {
             http_response_code(404);
