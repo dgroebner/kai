@@ -14718,8 +14718,20 @@ body.wisdom-modal-open {
 }
 
 .dog-modal-scroll {
+    display: block;
     max-height: 78vh;
     overflow-y: auto;
+}
+
+.dog-modal-scroll > * + * {
+    margin-top: 0.75rem;
+}
+
+#dog-food-form .table-responsive {
+    max-height: 360px;
+    overflow-y: auto;
+    border: 1px solid var(--bg-surface-hover);
+    border-radius: var(--border-radius);
 }
 
 .dog-form-grid {
