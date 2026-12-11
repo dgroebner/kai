@@ -45,13 +45,22 @@ AUFGABE:
    - `weight_basis = "adult"`, wenn die Tabelle das **erwartete Endgewicht des erwachsenen Hundes** (z. B. "Endgewicht", "Gewicht ausgewachsen", "Adult weight") in Kombination mit dem Alter des Welpen angibt.
    - `weight_basis = "current"`, wenn die Tabelle das **aktuelle Körpergewicht** des Hundes angibt.
 3. Extrahiere ALLE Stufen der Fütterungstabelle als flache Liste `rations`:
-   - Wenn es sich um eine **2D-Matrix** handelt (z. B. Spalten = Alter in Monaten, Zeilen = Endgewicht in kg — oder umgekehrt), löse JEDE einzelne Zelle mit einer Grammangabe sauber in eine eigene, eindeutige Zeile in `rations` auf!
-   - Rechne Altersangaben in Wochen automatisch in Monate um (z. B. 8 Wochen = 2.0 Monate, 6 Wochen = 1.5 Monate, 12 Wochen = 3.0 Monate).
-   - Wenn ein Altersbereich "bis 4 Monate" lautet: `min_age_months = 0`, `max_age_months = 4`. Wenn "ab 12 Monate" oder "Adult": `min_age_months = 12`, `max_age_months = null`. Wenn kein Alter angegeben ist (z. B. reines Adult-Futter): beide `null`.
-   - Wenn eine Gewichtsstufe nur einen Einzelwert nennt (z. B. "5 kg", "10 kg", "20 kg"), bilde sinnvolle, aneinander anschließende Bereiche oder setze `min_weight_kg` und `max_weight_kg` passend (z. B. für 5 kg: min 4.0, max 6.0 oder bei Stufen 5 / 10 / 15: 0–5, 5.1–10, 10.1–15).
-   - Für die tägliche Futtermenge in Gramm:
-     - Bei einer Spanne (z. B. "120 - 150 g" oder "120–150g"): setze `min_grams_per_day = 120` und `max_grams_per_day = 150`.
-     - Bei einem Einzelwert (z. B. "135 g"): setze `min_grams_per_day = 135` und `max_grams_per_day = null`.
+   - Wenn es sich um eine **2D-Matrix** handelt (z. B. Zeilen = Alter in Monaten, Spalten = Endgewicht in kg — auch wenn die Tabelle wie bei Bosch in zwei Blöcke untereinander z. B. 25–40 kg und 50–80 kg aufgeteilt ist), löse JEDE einzelne Zelle mit einer Grammangabe sauber in eine eigene, eindeutige Zeile in `rations` auf!
+   - **Altersbereich (`min_age_months`, `max_age_months`)**:
+     - Rechne Wochen in Monate um (z. B. 8 Wochen = 2.0, 6 Wochen = 1.5, 12 Wochen = 3.0).
+     - Wenn die Tabelle Altersstufen nennt, fülle **IMMER** sowohl `min_age_months` als auch `max_age_months` (nur bei "ab 12 Monate" darf `max_age_months = null` sein).
+     - Bei einzelnen Monatsangaben (z. B. "2 Monate", "3 Monate", "4 Monate") bilde lückenlose Bereiche bis zur nächsten Stufe: z. B. "2 Monate" → `min: 0, max: 2.9` (oder `1.5`–`2.9`), "3 Monate" → `min: 3.0, max: 3.9`, "4 Monate" → `min: 4.0, max: 4.9`, "5–6 Monate" → `min: 5.0, max: 6.0`, "6–9 Monate" → `min: 6.0, max: 9.0`, "9–12 Monate" → `min: 9.0, max: 12.0`.
+     - Nur wenn in der Tabelle gar kein Alter steht (reines Adult-Futter), setze beide auf `null`.
+   - **Gewichtsbereich (`min_weight_kg`, `max_weight_kg`)**:
+     - Wenn die Tabelle Gewichtsstufen als Einzelwerte nennt (z. B. `25 kg, 30 kg, 35 kg, 40 kg, 50 kg, 60 kg, 70 kg, 80 kg`), bilde lückenlose Intervalle über den Mittelpunkt zwischen benachbarten Stufen und setze **IMMER** sowohl `min_weight_kg` als auch `max_weight_kg`:
+       - z. B. `25 kg` (nächste 30 kg) → `min: 22.5, max: 27.5`
+       - `30 kg` (zwischen 25 und 35) → `min: 27.5, max: 32.5`
+       - `40 kg` (zwischen 35 und 50) → `min: 37.5, max: 45.0`
+       - `50 kg` (zwischen 40 und 60) → `min: 45.0, max: 55.0`
+       - Letzte Stufe (z. B. `80 kg`) → `min: 75.0, max: 85.0` (oder `null`, falls "ab 75 kg").
+   - **Tagesmenge (`min_grams_per_day`, `max_grams_per_day`)**:
+     - Bei einer Spanne (z. B. "120 - 150 g" oder "120–150g"): `min_grams_per_day = 120`, `max_grams_per_day = 150`.
+     - Bei einem **Einzelwert** (z. B. "230 g"): `min_grams_per_day = 230` und **`max_grams_per_day = null`** (NIEMALS denselben Wert in `max_grams_per_day` duplizieren!).
      - Ignoriere Zellen ohne Mengenangabe (z. B. "-", "Adult-Futter").
 4. Gib ausschließlich valides JSON gemäß dem Schema zurück.
 PROMPT;
@@ -139,7 +148,7 @@ PROMPT;
                 continue;
             }
             $maxGramsRaw = filter_var($item['max_grams_per_day'] ?? null, FILTER_VALIDATE_INT);
-            $maxGrams = ($maxGramsRaw !== false && $maxGramsRaw >= $minGrams && $maxGramsRaw <= 5000)
+            $maxGrams = ($maxGramsRaw !== false && $maxGramsRaw > $minGrams && $maxGramsRaw <= 5000)
                 ? (int)$maxGramsRaw
                 : null;
 

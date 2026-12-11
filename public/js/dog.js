@@ -204,12 +204,12 @@
         const val = (v) => (v !== null && v !== undefined && v !== '' ? KaiHtml.escape(v) : '');
         return `
             <tr class="js-ration-row">
-                <td data-label="Alter von"><input type="number" step="0.5" min="0" class="form-control form-control-sm js-r-min-age" value="${val(row.min_age_months)}" placeholder="0"></td>
-                <td data-label="Alter bis"><input type="number" step="0.5" min="0" class="form-control form-control-sm js-r-max-age" value="${val(row.max_age_months)}" placeholder="4"></td>
-                <td data-label="Gewicht von"><input type="number" step="0.1" min="0" class="form-control form-control-sm js-r-min-w" value="${val(row.min_weight_kg)}" placeholder="2"></td>
-                <td data-label="Gewicht bis"><input type="number" step="0.1" min="0" class="form-control form-control-sm js-r-max-w" value="${val(row.max_weight_kg)}" placeholder="5"></td>
-                <td data-label="Min g/Tag"><input type="number" step="1" min="1" class="form-control form-control-sm js-r-min-g" value="${val(row.min_grams_per_day)}" required placeholder="120"></td>
-                <td data-label="Max g/Tag"><input type="number" step="1" min="1" class="form-control form-control-sm js-r-max-g" value="${val(row.max_grams_per_day)}" placeholder="150"></td>
+                <td data-label="Alter von"><input type="number" step="0.1" min="0" class="form-control form-control-sm js-r-min-age" value="${val(row.min_age_months)}" placeholder="—"></td>
+                <td data-label="Alter bis"><input type="number" step="0.1" min="0" class="form-control form-control-sm js-r-max-age" value="${val(row.max_age_months)}" placeholder="—"></td>
+                <td data-label="Gewicht von"><input type="number" step="0.1" min="0" class="form-control form-control-sm js-r-min-w" value="${val(row.min_weight_kg)}" placeholder="—"></td>
+                <td data-label="Gewicht bis"><input type="number" step="0.1" min="0" class="form-control form-control-sm js-r-max-w" value="${val(row.max_weight_kg)}" placeholder="—"></td>
+                <td data-label="Min g/Tag"><input type="number" step="1" min="1" class="form-control form-control-sm js-r-min-g" value="${val(row.min_grams_per_day)}" required placeholder="g"></td>
+                <td data-label="Max g/Tag"><input type="number" step="1" min="1" class="form-control form-control-sm js-r-max-g" value="${val(row.max_grams_per_day)}" placeholder="—"></td>
                 <td data-label=""><button type="button" class="btn btn-sm btn-outline js-remove-ration-row" title="Zeile entfernen">✕</button></td>
             </tr>
         `;
