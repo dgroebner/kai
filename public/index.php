@@ -65,6 +65,7 @@ if (!empty($dailyWisdom)) {
                     <span class="daily-wisdom-badge">✨ Weisheit des Tages</span>
                     <div class="daily-wisdom-actions">
                         <?php if (Auth::hasPermission('system_write')): ?>
+                            <button type="button" class="wisdom-debug-btn js-wisdom-regenerate" title="Admin: Heutige Weisheit per KI neu generieren" aria-label="Weisheit neu generieren">✨</button>
                             <button type="button" class="wisdom-debug-btn js-wisdom-reset" title="Admin: Glückskeks wieder verschließen (Knacken erneut testen)" aria-label="Glückskeks zurücksetzen">🔄</button>
                         <?php endif; ?>
                         <span class="daily-wisdom-hint js-wisdom-hint">🥠 Glückskeks</span>

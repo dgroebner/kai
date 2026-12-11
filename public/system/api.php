@@ -5,6 +5,7 @@ use Kai\Tools\Shared\Log\Logger;
 use Kai\Tools\Shared\Security\Auth;
 use Kai\Tools\System\ActivityLogRepository;
 use Kai\Tools\System\BriefingService;
+use Kai\Tools\System\DailyWisdomService;
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -63,6 +64,38 @@ try {
         $briefingService->savePreferencesForUser($currentUserEmail, $preferences, $popupEnabled, $cooldownHours);
 
         echo json_encode(['success' => true]);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // ACTION: Heutige Weisheit neu generieren (Admin / system_write)
+    // -------------------------------------------------------------------------
+    if ($action === 'regenerate_wisdom') {
+        Auth::requireApi('system_write');
+        Auth::requireMethod('POST');
+
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($input)) {
+            $input = $_POST;
+        }
+        Auth::requireCsrfToken($input);
+
+        $wisdomService = new DailyWisdomService();
+        $wisdom = $wisdomService->generateAndSaveWisdom(date('Y-m-d'), true, 30);
+        if ($wisdom === null || $wisdom === '') {
+            Auth::sendJsonError(500, 'Weisheit konnte nicht neu generiert werden');
+        }
+
+        $cleanText = $wisdom;
+        if (str_starts_with($wisdom, 'Konfuzius sagt:')) {
+            $cleanText = trim(substr($wisdom, strlen('Konfuzius sagt:')));
+        }
+
+        echo json_encode([
+            'success' => true,
+            'wisdom' => $wisdom,
+            'clean_text' => $cleanText,
+        ]);
         exit;
     }
 

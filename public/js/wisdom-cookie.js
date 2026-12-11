@@ -309,8 +309,52 @@
         closeWisdomModal();
     }
 
+    /**
+     * Generiert die heutige Weisheit per Admin-API neu und zeigt sie direkt an.
+     */
+    async function regenerateTodayWisdom(btn) {
+        if (!window.KaiHttp || btn.disabled) {
+            return;
+        }
+
+        const originalText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = '⏳';
+
+        try {
+            const response = await KaiHttp.postJson('system/api.php?action=regenerate_wisdom', {});
+            if (response && response.success && response.clean_text) {
+                const quoteEl = document.querySelector('.wisdom-scroll-quote');
+                if (quoteEl) {
+                    quoteEl.textContent = `„${response.clean_text}“`;
+                }
+                const trigger = document.querySelector('.js-wisdom-trigger');
+                if (trigger) {
+                    markOpenedToday();
+                    applyOpenedUI(trigger);
+                }
+                openWisdomModal();
+            } else {
+                alert((response && response.error) || 'Weisheit konnte nicht neu generiert werden.');
+            }
+        } catch (err) {
+            alert('Fehler beim Neugenerieren der Weisheit.');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = originalText;
+        }
+    }
+
     // Event Delegation
     document.addEventListener('click', function (e) {
+        // Admin-Regenerate-Button (Heutige Weisheit neu generieren)
+        const regenBtn = e.target.closest('.js-wisdom-regenerate');
+        if (regenBtn) {
+            e.preventDefault();
+            regenerateTodayWisdom(regenBtn);
+            return;
+        }
+
         // Admin-Reset-Button (Keks wieder verschließen)
         const resetBtn = e.target.closest('.js-wisdom-reset');
         if (resetBtn) {

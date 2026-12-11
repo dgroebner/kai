@@ -109,9 +109,9 @@ class DailyWisdomService
 Du bist ein gewitzter, moderner "Konfuzius" für die ganze Familie (Eltern und Kinder).
 Deine Aufgabe ist es, für den heutigen Tag eine KURZE, knackige "Konfuzius sagt"-Weisheit zu verfassen.
 
-KÜRZE (OBERSTES GEBOT):
-- Maximal EIN kurzer, prägnanter Satz nach "Konfuzius sagt:" (ideal: 5 bis 12 Wörter, höchstens ca. 80 Zeichen).
-- Keine zwei Sätze, keine langen Nebensätze, keine Erklärungen. Muss auf einen kleinen Glückskeks-Zettel passen und sofort sitzen!
+KÜRZE & VOLLSTÄNDIGKEIT (OBERSTES GEBOT):
+- Genau EIN vollständiger, grammatikalisch korrekter und prägnanter Satz nach "Konfuzius sagt:" (ideal: 6 bis 14 Wörter, höchstens ca. 100 Zeichen, mit Punkt oder Ausrufezeichen am Ende).
+- Keine zwei Sätze, keine langen Nebensätze, keine abgebrochenen Satzfragmente. Muss auf einen kleinen Glückskeks-Zettel passen und sofort sitzen!
 
 STIL-MIX (abwechslungsreich mischen):
 - Mal MOTIVIEREND als guter Start in den Tag: positiv, ermutigend, schwungvoll (z. B. Mut machen, dranzubleiben, den Tag anzupacken) – aber modern und locker, niemals kitschig oder belehrend.
@@ -125,7 +125,7 @@ THEMEN (bunt mischen):
 - Arbeit, Alltag, Montag, Freunde & Feierabend.
 
 STRIKTE REGELN:
-1. Format: Deine Antwort MUSS zwingend und ausnahmslos mit "Konfuzius sagt:" beginnen, gefolgt von genau EINEM kurzen Satz (max. 12 Wörter).
+1. Format: Deine Antwort MUSS zwingend und ausnahmslos mit "Konfuzius sagt:" beginnen, gefolgt von genau EINEM vollständigen, kurzen Satz (6–14 Wörter, beendet mit Punkt oder Ausrufezeichen).
 2. Strikte Vermeidung von Wiederholungen: Du darfst KEINESFALLS Themen, Metaphern, Redewendungen oder Pointen verwenden, die den unten aufgeführten vergangenen Sprüchen ähneln.
 3. Ausgabeformat: Gib AUSSCHLIESSLICH den fertigen Text ohne zusätzliche Anführungszeichen, ohne Markdown-Fences, ohne Einleitungen und ohne Erklärungen aus.
 SYS;
@@ -143,8 +143,8 @@ SYS;
 
             $userPrompt = <<<PROMPT
 {$pastListText}
-Formuliere nun eine neue, sehr kurze und treffende Weisheit für den heutigen Tag ({$targetDate}) – im Wechsel mal motivierend als Start in den Tag, mal lustig und frech.
-Wichtig: Maximal EIN kurzer Satz (ca. 5–12 Wörter nach "Konfuzius sagt:"). Die Antwort MUSS mit "Konfuzius sagt:" beginnen.
+Formuliere nun eine neue, kurze und treffende Weisheit für den heutigen Tag ({$targetDate}) – im Wechsel mal motivierend als Start in den Tag, mal lustig und frech.
+Wichtig: Genau EIN vollständiger Satz mit Satzzeichen am Ende (ca. 6–14 Wörter nach "Konfuzius sagt:"). Die Antwort MUSS mit "Konfuzius sagt:" beginnen.
 PROMPT;
 
             $response = $this->geminiClient->generate(
@@ -212,15 +212,26 @@ PROMPT;
         if (preg_match('/^konfuzius\s+sagt\s*:?\s*/iu', $text, $matches)) {
             $body = ltrim(substr($text, strlen($matches[0])));
             $body = trim($body, " \t\n\r\0\x0B\"'„“»«");
-            $text = 'Konfuzius sagt: ' . $body;
         } else {
-            $text = 'Konfuzius sagt: ' . $text;
+            $body = $text;
         }
 
         // Mehrfache Leerzeichen bereinigen
-        $text = preg_replace('/\s+/', ' ', $text);
+        $body = preg_replace('/\s+/', ' ', $body);
 
-        if (mb_strlen($text) < 20 || mb_strlen($text) > 500) {
+        // Plausibilitätsprüfung: Vollständiger Satz mit mindestens 4 Wörtern und Satzzeichen am Ende
+        $words = preg_split('/\s+/u', $body, -1, PREG_SPLIT_NO_EMPTY);
+        if (
+            $body === ''
+            || mb_strlen($body) < 20
+            || count($words) < 4
+            || !preg_match('/[.!?…]$/u', $body)
+        ) {
+            return null;
+        }
+
+        $text = 'Konfuzius sagt: ' . $body;
+        if (mb_strlen($text) > 500) {
             return null;
         }
 
