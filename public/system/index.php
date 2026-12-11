@@ -751,8 +751,8 @@ function getEventLabel(string $eventType): string
                                     'gamification_read', 'gamification_write', 'gamification_admin',
                                     // ÖPNV & Pendler-Monitor
                                     'transit_read', 'transit_write',
-                                    // Hund (Stammdaten, Gewicht, KI-Futterplan, Gesundheit)
-                                    'dog_read', 'dog_write',
+                                    // Hund (Stammdaten, Gewicht, KI-Futterplan, Gesundheit, Tagebuch)
+                                    'dog_read', 'dog_write', 'dog_journal_write',
                             ];
 
                             $permissionLabels = [
@@ -786,8 +786,9 @@ function getEventLabel(string $eventType): string
                                 'gamification_admin' => 'Familien-Quests & Belohnungen konfigurieren',
                                 'transit_read' => 'ÖPNV & Pendler-Verbindungen ansehen',
                                 'transit_write' => 'ÖPNV-Pendlerprofile & Haltestellen bearbeiten',
-                                'dog_read' => 'Hunde-Profil, Fütterung & Gesundheit ansehen',
+                                'dog_read' => 'Hunde-Profil, Fütterung, Gesundheit & Tagebuch ansehen',
                                 'dog_write' => 'Hunde-Daten, Gewichte, Futter & Nachweise bearbeiten',
+                                'dog_journal_write' => 'Hunde-Tagebuch: Schöne Momente & Fotos festhalten',
                             ];
                             ?>
 

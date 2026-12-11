@@ -8,6 +8,8 @@ use Kai\Tools\Dog\DogRepository;
 use Kai\Tools\Dog\FeedingCalculatorService;
 use Kai\Tools\Dog\FoodLabelParserService;
 use Kai\Tools\Dog\FoodRepository;
+use Kai\Tools\Dog\JournalPhotoStorageService;
+use Kai\Tools\Dog\JournalRepository;
 use Kai\Tools\Dog\TaxTagStorageService;
 use Kai\Tools\Shared\Db\Database;
 use Kai\Tools\Shared\Log\ActivityLogger;
@@ -50,8 +52,17 @@ $writeActions = [
     'delete_insurance',
 ];
 
+$journalActions = [
+    'save_journal_entry',
+    'delete_journal_entry',
+];
+
 if (in_array($action, $writeActions, true)) {
     Auth::requireApi('dog_write');
+} elseif (in_array($action, $journalActions, true)) {
+    if (!Auth::hasPermission('dog_journal_write') && !Auth::hasPermission('dog_write')) {
+        Auth::sendJsonError(403, 'Fehlendes Recht: dog_journal_write');
+    }
 }
 
 $logger = new Logger();
@@ -386,6 +397,90 @@ try {
 
             $dogRepo->deleteInsurance((int)$insuranceId, (int)$profile['id']);
             echo json_encode(['success' => true, 'message' => 'Versicherungspolice gelöscht.']);
+            break;
+        }
+
+        case 'save_journal_entry': {
+            $profile = $dogRepo->getPrimaryProfile();
+            if ($profile === null) {
+                Auth::sendJsonError(400, 'Bitte lege zuerst ein Hundeprofil an.');
+            }
+
+            $content = trim((string)($input['content'] ?? ''));
+            if ($content === '') {
+                Auth::sendJsonError(400, 'Bitte beschreibe diesen Moment kurz.');
+            }
+
+            $journalRepo = new JournalRepository();
+            $photoStorage = new JournalPhotoStorageService();
+            $entryId = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT) ?: null;
+            $existingEntry = $entryId ? $journalRepo->getEntryById($entryId, (int)$profile['id']) : null;
+            if ($entryId !== null && $existingEntry === null) {
+                Auth::sendJsonError(404, 'Tagebuch-Eintrag nicht gefunden.');
+            }
+
+            $photoPath = $existingEntry['photo_path'] ?? null;
+            $removePhoto = !empty($input['remove_photo']);
+            $base64Photo = trim((string)($input['photo_base64'] ?? ''));
+
+            if ($base64Photo !== '') {
+                try {
+                    $photoPath = $photoStorage->saveBase64Photo(
+                        $base64Photo,
+                        is_string($photoPath) ? $photoPath : null
+                    );
+                } catch (\Exception $e) {
+                    Auth::sendJsonError(400, $e->getMessage());
+                }
+            } elseif ($removePhoto && is_string($photoPath) && $photoPath !== '') {
+                $photoStorage->deleteFile($photoPath);
+                $photoPath = null;
+            }
+
+            $authorEmail = isset($_SESSION['user_email']) ? (string)$_SESSION['user_email'] : null;
+            $authorName = isset($_SESSION['user_name']) && trim((string)$_SESSION['user_name']) !== ''
+                ? (string)$_SESSION['user_name']
+                : $authorEmail;
+
+            $savedId = $journalRepo->saveEntry(
+                (int)$profile['id'],
+                $input,
+                is_string($photoPath) ? $photoPath : null,
+                $authorEmail,
+                $authorName,
+                $entryId
+            );
+
+            $title = trim((string)($input['title'] ?? ''));
+            $logMsg = $title !== '' ? ('Neuer Tagebuch-Moment: ' . $title) : 'Neuer Tagebuch-Moment festgehalten';
+            $activityLogger->log('dog', $logMsg, '/dog/index.php', $savedId);
+
+            echo json_encode([
+                'success' => true,
+                'entry_id' => $savedId,
+                'message' => 'Moment im Tagebuch gespeichert.',
+            ]);
+            break;
+        }
+
+        case 'delete_journal_entry': {
+            $profile = $dogRepo->getPrimaryProfile();
+            $entryId = filter_var($input['entry_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($profile === null || !$entryId) {
+                Auth::sendJsonError(400, 'Ungültige Parameter.');
+            }
+
+            $journalRepo = new JournalRepository();
+            $entry = $journalRepo->getEntryById((int)$entryId, (int)$profile['id']);
+            if ($entry === null) {
+                Auth::sendJsonError(404, 'Tagebuch-Eintrag nicht gefunden.');
+            }
+
+            if ($journalRepo->deleteEntry((int)$entryId, (int)$profile['id']) && !empty($entry['photo_path'])) {
+                (new JournalPhotoStorageService())->deleteFile((string)$entry['photo_path']);
+            }
+
+            echo json_encode(['success' => true, 'message' => 'Tagebuch-Eintrag inkl. Foto gelöscht.']);
             break;
         }
 

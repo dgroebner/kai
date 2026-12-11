@@ -7,6 +7,7 @@
     'use strict';
 
     const API_URL = 'api.php';
+    let pendingJournalPhotoBase64 = '';
 
     function showToast(message, isError = false) {
         const el = document.getElementById('dog-toast');
@@ -535,8 +536,106 @@
             } else {
                 showToast(res.message || 'Löschen fehlgeschlagen.', true);
             }
+            return;
+        }
+
+        // Tagebuch: Neu / Bearbeiten / Löschen / Foto-Vorschau
+        if (target.closest('.js-open-journal-modal')) {
+            const form = document.getElementById('dog-journal-form');
+            if (form) {
+                form.reset();
+                document.getElementById('journal-id').value = '';
+                document.getElementById('journal-date').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('journal-remove-photo').value = '0';
+            }
+            pendingJournalPhotoBase64 = '';
+            setJournalPhotoPreview('', false);
+            openModal('dog-journal-modal');
+            return;
+        }
+
+        const editJournalBtn = target.closest('.js-edit-journal');
+        if (editJournalBtn) {
+            try {
+                const entry = JSON.parse(editJournalBtn.getAttribute('data-entry') || '{}');
+                document.getElementById('journal-id').value = entry.id || '';
+                document.getElementById('journal-date').value = entry.entry_date || '';
+                document.getElementById('journal-mood').value = entry.mood || 'happy';
+                document.getElementById('journal-title').value = entry.title || '';
+                document.getElementById('journal-content').value = entry.content || '';
+                document.getElementById('journal-remove-photo').value = '0';
+                pendingJournalPhotoBase64 = '';
+                if (entry.photo_path && entry.id) {
+                    setJournalPhotoPreview(`media.php?type=journal&id=${encodeURIComponent(String(entry.id))}`, true);
+                } else {
+                    setJournalPhotoPreview('', false);
+                }
+                openModal('dog-journal-modal');
+            } catch (_) {
+                showToast('Tagebuch-Eintrag konnte nicht geladen werden.', true);
+            }
+            return;
+        }
+
+        const delJournalBtn = target.closest('.js-delete-journal');
+        if (delJournalBtn) {
+            if (!window.confirm('Tagebuch-Eintrag (inkl. Foto) wirklich endgültig löschen?')) {
+                return;
+            }
+            const entryId = parseInt(delJournalBtn.getAttribute('data-entry-id') || '0', 10);
+            const res = await KaiHttp.postJson(API_URL, { action: 'delete_journal_entry', entry_id: entryId });
+            if (res.success) {
+                window.location.reload();
+            } else {
+                showToast(res.message || 'Löschen fehlgeschlagen.', true);
+            }
+            return;
+        }
+
+        if (target.closest('.js-remove-journal-photo')) {
+            pendingJournalPhotoBase64 = '';
+            document.getElementById('journal-remove-photo').value = '1';
+            const inputEl = document.getElementById('journal-photo-input');
+            if (inputEl instanceof HTMLInputElement) {
+                inputEl.value = '';
+            }
+            setJournalPhotoPreview('', false);
+            return;
+        }
+
+        const photoBtn = target.closest('.js-open-journal-photo');
+        if (photoBtn) {
+            const url = photoBtn.getAttribute('data-photo-url') || '';
+            const title = photoBtn.getAttribute('data-photo-title') || 'Tagebuch-Foto';
+            const img = document.getElementById('journal-lightbox-img');
+            const titleEl = document.getElementById('journal-lightbox-title');
+            if (img instanceof HTMLImageElement && url) {
+                img.src = url;
+            }
+            if (titleEl) {
+                titleEl.textContent = title;
+            }
+            openModal('dog-journal-lightbox');
         }
     });
+
+    function setJournalPhotoPreview(src, show) {
+        const wrap = document.getElementById('journal-photo-preview-wrap');
+        const img = document.getElementById('journal-photo-preview-img');
+        const removeBtn = document.getElementById('journal-remove-photo-btn');
+        if (!wrap || !img || !removeBtn) {
+            return;
+        }
+        if (show && src) {
+            img.src = src;
+            wrap.classList.remove('hidden');
+            removeBtn.classList.remove('hidden');
+        } else {
+            img.src = '';
+            wrap.classList.add('hidden');
+            removeBtn.classList.add('hidden');
+        }
+    }
 
     function updateInsuranceContractPreview() {
         const select = document.getElementById('ins-bank-contract');
@@ -586,6 +685,19 @@
 
         if (target.id === 'ins-bank-contract') {
             updateInsuranceContractPreview();
+            return;
+        }
+
+        // Tagebuch-Foto auswählen & clientseitig auf max. 1280 px skalieren
+        if (target.id === 'journal-photo-input' && target instanceof HTMLInputElement && target.files?.[0]) {
+            try {
+                const imgData = await readAndCompressImage(target.files[0], 1280);
+                pendingJournalPhotoBase64 = imgData.base64;
+                document.getElementById('journal-remove-photo').value = '0';
+                setJournalPhotoPreview(imgData.dataUrl, true);
+            } catch (err) {
+                showToast(err.message || 'Foto konnte nicht verarbeitet werden.', true);
+            }
             return;
         }
 
@@ -772,6 +884,29 @@
                 window.location.reload();
             } else {
                 showToast(res.message || 'Speichern fehlgeschlagen.', true);
+            }
+            return;
+        }
+
+        if (form.id === 'dog-journal-form') {
+            e.preventDefault();
+            const fd = new FormData(form);
+            const payload = {
+                action: 'save_journal_entry',
+                id: fd.get('id') || null,
+                entry_date: fd.get('entry_date'),
+                mood: fd.get('mood'),
+                title: fd.get('title'),
+                content: fd.get('content'),
+                remove_photo: fd.get('remove_photo') === '1' ? 1 : 0,
+                photo_base64: pendingJournalPhotoBase64 || '',
+            };
+
+            const res = await KaiHttp.postJson(API_URL, payload);
+            if (res.success) {
+                window.location.reload();
+            } else {
+                showToast(res.message || 'Tagebuch-Eintrag konnte nicht gespeichert werden.', true);
             }
         }
     });

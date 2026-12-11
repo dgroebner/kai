@@ -7,15 +7,18 @@ require_once __DIR__ . '/../../bootstrap.php';
 use Kai\Tools\Dog\DogRepository;
 use Kai\Tools\Dog\FeedingCalculatorService;
 use Kai\Tools\Dog\FoodRepository;
+use Kai\Tools\Dog\JournalRepository;
 use Kai\Tools\Shared\Security\Auth;
 
 // 1. Auth-Check — immer zuerst
 Auth::requirePage('dog_read');
 
 $canWrite = Auth::hasPermission('dog_write');
+$canWriteJournal = $canWrite || Auth::hasPermission('dog_journal_write');
 
 $dogRepo = new DogRepository();
 $foodRepo = new FoodRepository();
+$journalRepo = new JournalRepository();
 $calculator = new FeedingCalculatorService();
 
 $profile = $dogRepo->getPrimaryProfile();
@@ -26,6 +29,7 @@ $weights = $dogId !== null ? $dogRepo->getWeights($dogId, 100) : [];
 $latestWeight = $weights[0] ?? null;
 $healthEvents = $dogId !== null ? $dogRepo->getHealthEvents($dogId) : [];
 $insurances = $dogId !== null ? $dogRepo->getInsurances($dogId) : [];
+$journalEntries = $dogId !== null ? $journalRepo->getEntries($dogId, 100) : [];
 $bankContracts = $dogRepo->getAvailableBankContracts();
 
 $activeFood = null;
@@ -120,6 +124,15 @@ $genderLabels = [
     'male' => 'Rüde',
     'female' => 'Hündin',
     'unknown' => 'Unbekannt',
+];
+
+$journalMoodMeta = [
+    'happy' => ['icon' => '🐾', 'label' => 'Schöner Moment'],
+    'milestone' => ['icon' => '🎉', 'label' => 'Meilenstein'],
+    'adventure' => ['icon' => '🌲', 'label' => 'Abenteuer'],
+    'funny' => ['icon' => '😄', 'label' => 'Lustig'],
+    'cuddle' => ['icon' => '🥰', 'label' => 'Kuschelzeit'],
+    'training' => ['icon' => '🎓', 'label' => 'Training'],
 ];
 
 // Daten für das Gewichts-Diagramm (chronologisch aufsteigend)
@@ -480,6 +493,12 @@ if ($profile !== null && !empty($profile['vet_website'])) {
             </button>
             <button type="button" class="dog-tab-btn js-tab-btn" data-tab="insurance-contacts" data-read-interactive="1">
                 🛡️ Versicherungen &amp; Kontakte
+            </button>
+            <button type="button" class="dog-tab-btn js-tab-btn" data-tab="journal" data-read-interactive="1">
+                📖 Tagebuch
+                <?php if (!empty($journalEntries)): ?>
+                    <span class="dog-tab-count"><?= count($journalEntries) ?></span>
+                <?php endif; ?>
             </button>
         </nav>
 
@@ -985,6 +1004,93 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                 </section>
             </div>
         </div>
+
+        <!-- TAB 4: TAGEBUCH (SCHÖNE MOMENTE & FOTOS) -->
+        <div class="dog-tab-panel" data-tab-panel="journal">
+            <section class="card">
+                <div class="dog-section-head">
+                    <div>
+                        <h2>📖 Tagebuch</h2>
+                        <p class="text-muted dog-subtext">Schöne Momente, erste Erlebnisse und Meilensteine gemeinsam festhalten.</p>
+                    </div>
+                    <?php if ($canWriteJournal): ?>
+                        <button type="button" class="btn btn-primary btn-sm js-open-journal-modal" data-read-interactive="1">
+                            ➕ Moment festhalten
+                        </button>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (empty($journalEntries)): ?>
+                    <p class="text-muted dog-empty-note">Noch keine Tagebuch-Einträge vorhanden. Halte den ersten schönen Moment fest!</p>
+                <?php else: ?>
+                    <div class="dog-journal-grid">
+                        <?php foreach ($journalEntries as $entry): ?>
+                            <?php
+                            $moodInfo = $journalMoodMeta[$entry['mood']] ?? ['icon' => '🐾', 'label' => 'Schöner Moment'];
+                            $hasPhoto = !empty($entry['photo_path']);
+                            ?>
+                            <article class="dog-journal-card">
+                                <?php if ($hasPhoto): ?>
+                                    <button type="button"
+                                            class="dog-journal-photo-btn js-open-journal-photo"
+                                            data-photo-url="media.php?type=journal&amp;id=<?= (int)$entry['id'] ?>"
+                                            data-photo-title="<?= htmlspecialchars((string)($entry['title'] ?: $moodInfo['label']), ENT_QUOTES, 'UTF-8') ?>"
+                                            data-read-interactive="1"
+                                            aria-label="Foto vergrößern">
+                                        <img src="media.php?type=journal&amp;id=<?= (int)$entry['id'] ?>"
+                                             alt="<?= htmlspecialchars((string)($entry['title'] ?: 'Tagebuch-Foto'), ENT_QUOTES, 'UTF-8') ?>"
+                                             loading="lazy"
+                                             class="dog-journal-photo">
+                                    </button>
+                                <?php endif; ?>
+
+                                <div class="dog-journal-body">
+                                    <div class="dog-journal-meta-top">
+                                        <span class="dog-status-pill dog-status--neutral">
+                                            <?= $moodInfo['icon'] ?> <?= htmlspecialchars($moodInfo['label'], ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                        <span class="text-muted dog-small-meta">
+                                            <?= htmlspecialchars(formatGermanDate((string)$entry['entry_date']), ENT_QUOTES, 'UTF-8') ?>
+                                        </span>
+                                    </div>
+
+                                    <?php if (!empty($entry['title'])): ?>
+                                        <h3 class="dog-journal-title"><?= htmlspecialchars((string)$entry['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                    <?php endif; ?>
+
+                                    <p class="dog-journal-content"><?= nl2br(htmlspecialchars((string)$entry['content'], ENT_QUOTES, 'UTF-8')) ?></p>
+
+                                    <div class="dog-journal-footer">
+                                        <span class="text-muted dog-small-meta">
+                                            <?php if (!empty($entry['author_name'])): ?>
+                                                ✍️ <?= htmlspecialchars((string)$entry['author_name'], ENT_QUOTES, 'UTF-8') ?>
+                                            <?php endif; ?>
+                                        </span>
+                                        <?php if ($canWriteJournal): ?>
+                                            <div class="dog-inline-actions">
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline js-edit-journal"
+                                                        data-entry="<?= htmlspecialchars(json_encode($entry, JSON_UNESCAPED_UNICODE) ?: '{}', ENT_QUOTES, 'UTF-8') ?>"
+                                                        data-read-interactive="1">
+                                                    ✏️
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline js-delete-journal"
+                                                        data-entry-id="<?= (int)$entry['id'] ?>"
+                                                        data-read-interactive="1"
+                                                        title="Eintrag inkl. Foto löschen">
+                                                    🗑️
+                                                </button>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </article>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </section>
+        </div>
     <?php endif; ?>
 
     <footer class="app-footer">
@@ -1435,6 +1541,82 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                 <button type="submit" class="btn btn-primary">💾 Speichern</button>
             </div>
         </form>
+    </div>
+</div>
+
+<div id="dog-journal-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="journal-modal-title">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 id="journal-modal-title">📖 Moment im Tagebuch festhalten</h3>
+            <button type="button" class="btn btn-sm btn-outline modal-close js-close-modal" data-read-interactive="1" aria-label="Schließen">&times;</button>
+        </div>
+        <form id="dog-journal-form" class="modal-body dog-modal-body dog-modal-scroll">
+            <input type="hidden" name="id" id="journal-id" value="">
+            <input type="hidden" name="remove_photo" id="journal-remove-photo" value="0">
+
+            <div class="dog-form-grid">
+                <div class="form-group">
+                    <label for="journal-date">Datum *</label>
+                    <input type="date" id="journal-date" name="entry_date" class="form-control" required value="<?= date('Y-m-d') ?>" data-read-interactive="1">
+                </div>
+                <div class="form-group">
+                    <label for="journal-mood">Kategorie / Stimmung</label>
+                    <select id="journal-mood" name="mood" class="form-control" data-read-interactive="1">
+                        <option value="happy">🐾 Schöner Moment</option>
+                        <option value="milestone">🎉 Meilenstein</option>
+                        <option value="adventure">🌲 Abenteuer</option>
+                        <option value="funny">😄 Lustig</option>
+                        <option value="cuddle">🥰 Kuschelzeit</option>
+                        <option value="training">🎓 Training</option>
+                    </select>
+                </div>
+                <div class="form-group dog-col-span-2">
+                    <label for="journal-title">Überschrift (optional)</label>
+                    <input type="text" id="journal-title" name="title" class="form-control" maxlength="160" placeholder="z. B. Erster Spaziergang im Wald" data-read-interactive="1">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="journal-content">Was ist passiert? *</label>
+                <textarea id="journal-content" name="content" rows="4" class="form-control" required maxlength="4000" placeholder="Beschreibe den Moment…" data-read-interactive="1"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Foto (optional – wird platzsparend skaliert)</label>
+                <div class="dog-journal-upload-row">
+                    <label class="btn btn-outline btn-sm dog-file-label">
+                        📷 Foto wählen / aufnehmen
+                        <input type="file" id="journal-photo-input" accept="image/jpeg,image/png,image/webp" class="dog-hidden-input" data-read-interactive="1">
+                    </label>
+                    <button type="button" id="journal-remove-photo-btn" class="btn btn-sm btn-outline hidden js-remove-journal-photo" data-read-interactive="1">
+                        🗑️ Foto entfernen
+                    </button>
+                </div>
+                <div id="journal-photo-preview-wrap" class="dog-journal-preview hidden">
+                    <img id="journal-photo-preview-img" src="" alt="Vorschau">
+                </div>
+            </div>
+
+            <div class="dog-modal-footer">
+                <button type="button" class="btn btn-outline js-close-modal" data-read-interactive="1">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" data-read-interactive="1">💾 Speichern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- MODAL 7: TAGEBUCH-FOTO VOLLBILD                                        -->
+<!-- ====================================================================== -->
+<div id="dog-journal-lightbox" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="journal-lightbox-title">
+    <div class="modal-card modal-card--lg">
+        <div class="modal-header">
+            <h3 id="journal-lightbox-title">📷 Foto</h3>
+            <button type="button" class="btn btn-sm btn-outline modal-close js-close-modal" data-read-interactive="1" aria-label="Schließen">&times;</button>
+        </div>
+        <div class="modal-body dog-modal-body dog-tax-tag-preview">
+            <img id="journal-lightbox-img" src="" alt="Tagebuch-Foto" class="dog-journal-lightbox-img">
+        </div>
     </div>
 </div>
 
