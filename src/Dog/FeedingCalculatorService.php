@@ -75,6 +75,53 @@ class FeedingCalculatorService
     }
 
     /**
+     * Ermittelt den Status der Hundesteuermarke für die Schnellzugriff-Karte.
+     * In Leipzig besteht Steuerpflicht erst ab dem 7. Lebensmonat (Vollendung des 6. Monats);
+     * die Beantragung wird ab 14 Tage vor Erreichen dieses Datums empfohlen.
+     *
+     * @param array<string, mixed>|null $profile
+     * @return array{mode: string, apply_from_date: string|null, duty_date: string|null}
+     */
+    public function calculateTaxTagStatus(?array $profile): array
+    {
+        if ($profile === null) {
+            return ['mode' => 'standard', 'apply_from_date' => null, 'duty_date' => null];
+        }
+
+        // Sobald Nummer oder Nachweisbild hinterlegt sind, immer reguläre Ansicht zeigen
+        $hasTagData = trim((string)($profile['tax_tag_number'] ?? '')) !== ''
+            || trim((string)($profile['tax_tag_image_path'] ?? '')) !== '';
+        $birthDate = trim((string)($profile['birth_date'] ?? ''));
+
+        if ($hasTagData || $birthDate === '') {
+            return ['mode' => 'standard', 'apply_from_date' => null, 'duty_date' => null];
+        }
+
+        try {
+            $dob = new DateTimeImmutable($birthDate);
+            $today = new DateTimeImmutable('today');
+            $dutyDate = $dob->modify('+6 months');
+            $applyFromDate = $dutyDate->modify('-14 days');
+
+            if ($today >= $dutyDate) {
+                return [
+                    'mode' => 'standard',
+                    'apply_from_date' => $applyFromDate->format('Y-m-d'),
+                    'duty_date' => $dutyDate->format('Y-m-d'),
+                ];
+            }
+
+            return [
+                'mode' => $today >= $applyFromDate ? 'apply_soon' : 'not_yet_required',
+                'apply_from_date' => $applyFromDate->format('Y-m-d'),
+                'duty_date' => $dutyDate->format('Y-m-d'),
+            ];
+        } catch (Throwable) {
+            return ['mode' => 'standard', 'apply_from_date' => null, 'duty_date' => null];
+        }
+    }
+
+    /**
      * Ermittelt die aktuelle Fütterungsempfehlung.
      * Verwendet bei Spannen (min_grams_per_day bis max_grams_per_day) konsequent den unteren Richtwert.
      *

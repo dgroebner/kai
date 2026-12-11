@@ -128,6 +128,7 @@ function formatRationRange(?float $min, ?float $max, string $unit): string
 
 $dogName = $profile !== null ? (string)$profile['name'] : 'Mein Hund';
 $hasTaxTagImage = $profile !== null && !empty($profile['tax_tag_image_path']);
+$taxTagStatus = $calculator->calculateTaxTagStatus($profile);
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -186,20 +187,48 @@ $hasTaxTagImage = $profile !== null && !empty($profile['tax_tag_image_path']);
             <!-- Digitale Steuermarke -->
             <div class="card dog-quick-card">
                 <div class="dog-quick-label">🏷️ Digitale Steuermarke</div>
-                <div class="dog-quick-value">
-                    <?= htmlspecialchars((string)($profile['tax_tag_number'] ?: 'Nicht hinterlegt'), ENT_QUOTES, 'UTF-8') ?>
-                </div>
-                <div class="dog-quick-meta">
-                    <?= htmlspecialchars((string)($profile['tax_tag_municipality'] ?: 'Kommune offen'), ENT_QUOTES, 'UTF-8') ?>
-                    <?php if (!empty($profile['tax_tag_issued_at'])): ?>
-                        &bull; seit <?= htmlspecialchars(formatGermanDate((string)$profile['tax_tag_issued_at']), ENT_QUOTES, 'UTF-8') ?>
-                    <?php endif; ?>
-                </div>
-                <div class="dog-quick-actions">
-                    <button type="button" class="btn btn-sm <?= $hasTaxTagImage ? 'btn-primary' : 'btn-outline' ?> js-open-tax-tag-modal" data-read-interactive="1">
-                        <?= $hasTaxTagImage ? '🪪 Nachweis anzeigen' : '📷 Foto / QR hochladen' ?>
-                    </button>
-                </div>
+                <?php if ($taxTagStatus['mode'] === 'not_yet_required'): ?>
+                    <div class="dog-quick-value">
+                        <span class="dog-status-pill dog-status--neutral">Noch nicht notwendig</span>
+                    </div>
+                    <div class="dog-quick-meta">
+                        Beantragen ab <strong><?= htmlspecialchars(formatGermanDate($taxTagStatus['apply_from_date']), ENT_QUOTES, 'UTF-8') ?></strong>
+                        (Steuerpflicht ab 7. Monat: <?= htmlspecialchars(formatGermanDate($taxTagStatus['duty_date']), ENT_QUOTES, 'UTF-8') ?>)
+                    </div>
+                    <div class="dog-quick-actions">
+                        <button type="button" class="btn btn-sm btn-outline js-open-tax-tag-modal" data-read-interactive="1">
+                            📷 Foto / QR hochladen
+                        </button>
+                    </div>
+                <?php elseif ($taxTagStatus['mode'] === 'apply_soon'): ?>
+                    <div class="dog-quick-value">
+                        <span class="dog-status-pill dog-status--due-soon">Jetzt beantragen</span>
+                    </div>
+                    <div class="dog-quick-meta">
+                        Beantragen ab <?= htmlspecialchars(formatGermanDate($taxTagStatus['apply_from_date']), ENT_QUOTES, 'UTF-8') ?>
+                        &bull; Steuerpflicht ab <strong><?= htmlspecialchars(formatGermanDate($taxTagStatus['duty_date']), ENT_QUOTES, 'UTF-8') ?></strong> (7. Monat)
+                    </div>
+                    <div class="dog-quick-actions">
+                        <button type="button" class="btn btn-sm btn-outline js-open-tax-tag-modal" data-read-interactive="1">
+                            📷 Foto / QR hochladen
+                        </button>
+                    </div>
+                <?php else: ?>
+                    <div class="dog-quick-value">
+                        <?= htmlspecialchars((string)($profile['tax_tag_number'] ?: 'Nicht hinterlegt'), ENT_QUOTES, 'UTF-8') ?>
+                    </div>
+                    <div class="dog-quick-meta">
+                        <?= htmlspecialchars((string)($profile['tax_tag_municipality'] ?: 'Kommune offen'), ENT_QUOTES, 'UTF-8') ?>
+                        <?php if (!empty($profile['tax_tag_issued_at'])): ?>
+                            &bull; seit <?= htmlspecialchars(formatGermanDate((string)$profile['tax_tag_issued_at']), ENT_QUOTES, 'UTF-8') ?>
+                        <?php endif; ?>
+                    </div>
+                    <div class="dog-quick-actions">
+                        <button type="button" class="btn btn-sm <?= $hasTaxTagImage ? 'btn-primary' : 'btn-outline' ?> js-open-tax-tag-modal" data-read-interactive="1">
+                            <?= $hasTaxTagImage ? '🪪 Nachweis anzeigen' : '📷 Foto / QR hochladen' ?>
+                        </button>
+                    </div>
+                <?php endif; ?>
             </div>
 
             <!-- Mikrochip & Registrierung -->
