@@ -330,8 +330,8 @@
                 }
                 const trigger = document.querySelector('.js-wisdom-trigger');
                 if (trigger) {
-                    markOpenedToday();
-                    applyOpenedUI(trigger);
+                    markCookieOpenedToday();
+                    setVisualOpenedState(trigger);
                 }
                 openWisdomModal();
             } else {
