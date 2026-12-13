@@ -461,7 +461,7 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <?php endif; ?>
                 </div>
                 <div class="dog-quick-actions">
-                    <button type="button" class="btn btn-sm btn-outline js-tab-btn" data-tab="health" data-read-interactive="1">
+                    <button type="button" class="btn btn-sm btn-outline js-tab-btn js-scroll-to-tabs" data-tab="health" data-read-interactive="1">
                         🩺 Zum Impfpass
                     </button>
                 </div>
