@@ -34,6 +34,9 @@ class ReceiptAnalyzer
 
         $prompt = "Du bist ein präziser Datenextraktions-Assistent. Analysiere diesen Kassenbon. " .
             "Gib AUSSCHLIESSLICH valides JSON zurück. Formatiere es NICHT als Markdown (kein ```json). " .
+            "PRÜFUNG OB ES EIN BELEG IST: Falls das Bild/Dokument KEIN Kassenbon, keine Rechnung und kein Zahlungsbeleg ist " .
+            "(z.B. reines Firmenlogo, Banner, E-Mail-Signatur, Icon, Werbung oder Bild ohne Preis-/Buchungsdaten), " .
+            "setze 'is_receipt' auf false, 'total' auf 0.00 und 'items' auf []. Andernfalls setze 'is_receipt' auf true. " .
             $categoryContext . " " .
             "WICHTIGE REGEL FÜR 'store': Gib als Händler ausschließlich den kurzen, bekannten Markennamen bzw. Kettennamen an " .
             "(z.B. 'REWE', 'Globus', 'Obi', 'Edeka', 'Netto', 'Lidl', 'Aldi', 'Penny', 'Kaufland', 'Flaschenpost', 'Fressnapf', 'dm', 'Rossmann', 'EnBW', 'Stadtwerke Leipzig', 'Vattenfall', 'Aral'). " .
@@ -55,7 +58,7 @@ class ReceiptAnalyzer
             "[ { \"phone_number\": \"0151...\", \"profile_number\": \"8-...\", \"tariff\": \"Tarifname\", \"total\": 10.00, \"items\": [ { \"name\": \"Postenname\", \"price\": 10.00 } ] } ]. " .
             "Rabatte/Vorteile (z.B. MagentaEINS Vorteil -5,00 €) in 'items' mit negativem unit_price und total_price erfassen. " .
             "Das JSON muss exakt dieses Format haben: " .
-            "{ \"store\": \"Kettenname des Händlers\", \"date\": \"YYYY-MM-DD\", \"total\": 0.00, \"document_type\": \"receipt|charging_invoice|mobile_bill|landline_bill|alarm_bill|hosting_bill|invoice\", " .
+            "{ \"is_receipt\": true, \"store\": \"Kettenname des Händlers\", \"date\": \"YYYY-MM-DD\", \"total\": 0.00, \"document_type\": \"receipt|charging_invoice|mobile_bill|landline_bill|alarm_bill|hosting_bill|invoice\", " .
             "\"invoice_number\": null, \"due_date\": null, \"billing_period\": null, \"mandate_reference\": null, " .
             "\"customer_number\": null, \"customer_account\": null, \"tax_amount\": null, \"net_amount\": null, \"license_plate\": null, \"vin\": null, \"phone_profiles\": null, " .
             "\"items\": [ { \"name\": \"Artikelname\", \"quantity\": 1.0, \"unit_price\": 0.00, \"total_price\": 0.00, \"category\": \"Kategorie-Name\" } ] }";

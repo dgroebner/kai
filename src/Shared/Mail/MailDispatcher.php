@@ -68,6 +68,16 @@ class MailDispatcher
             $failedCount = 0;
             $processedCount = 0;
 
+            $hasPdfAttachment = false;
+            foreach ($attachments as $att) {
+                $attMime = strtolower((string)$att->getMimeType());
+                $attExt = strtolower(pathinfo((string)$att->getName(), PATHINFO_EXTENSION));
+                if ($attExt === 'pdf' || str_contains($attMime, 'pdf')) {
+                    $hasPdfAttachment = true;
+                    break;
+                }
+            }
+
             foreach ($attachments as $attachment) {
                 $fileName = $attachment->getName();
                 $mimeType = strtolower($attachment->getMimeType());
@@ -131,6 +141,17 @@ class MailDispatcher
                     continue;
                 }
 
+                // Eingebettete Inline-Bilder (z. B. Firmenlogos/Banner) überspringen,
+                // wenn die Mail bereits eine PDF-Rechnung enthält
+                if ($hasPdfAttachment && str_contains($mimeType, 'image')) {
+                    $disposition = strtolower(trim((string)$attachment->getDisposition()));
+                    $contentId = trim((string)$attachment->getId());
+                    if ($disposition === 'inline' || $contentId !== '') {
+                        $this->logger->info("MailDispatcher: Inline-Bild neben PDF übersprungen ($fileName).");
+                        continue;
+                    }
+                }
+
                 // 3. E-BONS & BELEGE (Kassenbon-Modul)
                 if (str_contains($mimeType, 'pdf') || str_contains($mimeType, 'image')) {
                     $this->logger->info("MailDispatcher: E-Bon/Beleg erkannt ($fileName).");
@@ -161,6 +182,16 @@ class MailDispatcher
 
                         try {
                             $receiptData = $this->receiptAnalyzer->analyze($mimeType, $base64Data, $knownCategories);
+
+                            if ($receiptData && isset($receiptData['is_receipt']) && $receiptData['is_receipt'] === false) {
+                                $this->logger->info("MailDispatcher: Anhang ist laut KI-Analyse kein Beleg ($fileName). Übersprungen.");
+                                continue;
+                            }
+
+                            if ($receiptData && str_contains($mimeType, 'image') && empty($receiptData['items']) && abs((float)($receiptData['total'] ?? 0.0)) < 0.001) {
+                                $this->logger->info("MailDispatcher: Bild-Anhang ohne Artikel und mit 0,00 € übersprungen ($fileName).");
+                                continue;
+                            }
 
                             if ($receiptData && isset($receiptData['items'])) {
                                 $productNames = array_column($receiptData['items'], 'name');
