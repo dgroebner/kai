@@ -15,9 +15,10 @@ class FeedingCalculatorService
 {
     /**
      * Berechnet das Alter in Tagen, Wochen und Monaten anhand des Geburtsdatums
-     * bezogen auf ein optionales Stichtagsdatum (Standard: heute).
+     * bezogen auf ein optionales Stichtagsdatum (Standard: heute) sowie das
+     * Menschenalter nach der UCSD-Labrador-Studie (Wang et al., 2020: 16 * ln(Jahre) + 31).
      *
-     * @return array{days: int|null, weeks: int|null, months: float|null, label: string}
+     * @return array{days: int|null, weeks: int|null, months: float|null, label: string, human_years: float|null, human_label: string|null}
      */
     public function calculateAge(?string $birthDate, ?string $referenceDate = null): array
     {
@@ -27,6 +28,8 @@ class FeedingCalculatorService
                 'weeks' => null,
                 'months' => null,
                 'label' => 'Geburtsdatum nicht hinterlegt',
+                'human_years' => null,
+                'human_label' => null,
             ];
         }
 
@@ -41,6 +44,8 @@ class FeedingCalculatorService
                     'weeks' => 0,
                     'months' => 0.0,
                     'label' => 'Vor Geburt',
+                    'human_years' => null,
+                    'human_label' => null,
                 ];
             }
 
@@ -61,11 +66,34 @@ class FeedingCalculatorService
                 $label = $years . ' J.' . ($remMonths > 0 ? ' ' . $remMonths . ' Mon.' : '');
             }
 
+            // UCSD-Labrador-Formel (Wang et al., 2020):
+            // Ab 1 Jahr exakt: 16 * ln(Alter in Jahren) + 31 (= 31,0 bei 1 Jahr).
+            // Unter 1 Jahr wird die Kurve stetig auf denselben Punkt angenähert: 31 * (Alter in Jahren)^1,5
+            // (ergibt z. B. bei 2 Mon. ~2,1 J., bei 4 Mon. ~6,0 J., bei 6 Mon. ~11 J. und geht bei 1 Jahr nahtlos in 31 J. über).
+            $ageYears = $days / 365.25;
+            $humanYears = null;
+            $humanLabel = null;
+            if ($days > 0) {
+                $rawHuman = ($ageYears >= 1.0)
+                    ? ((16.0 * log($ageYears)) + 31.0)
+                    : (31.0 * ($ageYears ** 1.5));
+                $humanYears = round(max(0.0, $rawHuman), 1);
+                if ($humanYears >= 10.0) {
+                    $humanLabel = 'ca. ' . (int)round($humanYears) . ' Menschenjahre';
+                } elseif ($humanYears > 0.0) {
+                    $humanLabel = 'ca. ' . number_format($humanYears, 1, ',', '.') . ' Menschenjahre';
+                } else {
+                    $humanLabel = '< 0,1 Menschenjahre';
+                }
+            }
+
             return [
                 'days' => $days,
                 'weeks' => $weeks,
                 'months' => $months,
                 'label' => $label,
+                'human_years' => $humanYears,
+                'human_label' => $humanLabel,
             ];
         } catch (Throwable) {
             return [
@@ -73,6 +101,8 @@ class FeedingCalculatorService
                 'weeks' => null,
                 'months' => null,
                 'label' => 'Ungültiges Geburtsdatum',
+                'human_years' => null,
+                'human_label' => null,
             ];
         }
     }

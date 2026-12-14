@@ -198,6 +198,9 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                 <?php if ($profile !== null): ?>
                     <?= htmlspecialchars((string)($profile['breed'] ?: 'Rasse nicht angegeben'), ENT_QUOTES, 'UTF-8') ?>
                     &bull; <?= htmlspecialchars($ageInfo['label'], ENT_QUOTES, 'UTF-8') ?>
+                    <?php if (!empty($ageInfo['human_label'])): ?>
+                        &bull; <span title="UCSD-Labrador-Studie (Wang et al., 2020): 16 × ln(Jahre) + 31"><?= htmlspecialchars($ageInfo['human_label'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <?php endif; ?>
                     <?php if ($latestWeight !== null): ?>
                         &bull; <?= number_format((float)$latestWeight['weight_kg'], 2, ',', '.') ?> kg
                     <?php endif; ?>
@@ -1070,7 +1073,7 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <dl class="dog-kv-list">
                         <div><dt>Name</dt><dd><?= htmlspecialchars((string)$profile['name'], ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>Rasse</dt><dd><?= htmlspecialchars((string)($profile['breed'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
-                        <div><dt>Geburtsdatum</dt><dd><?= htmlspecialchars(formatGermanDate($profile['birth_date'] ? (string)$profile['birth_date'] : null), ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($ageInfo['label'], ENT_QUOTES, 'UTF-8') ?>)</dd></div>
+                        <div><dt>Geburtsdatum</dt><dd><?= htmlspecialchars(formatGermanDate($profile['birth_date'] ? (string)$profile['birth_date'] : null), ENT_QUOTES, 'UTF-8') ?> (<?= htmlspecialchars($ageInfo['label'], ENT_QUOTES, 'UTF-8') ?><?php if (!empty($ageInfo['human_label'])): ?> · <span title="UCSD-Labrador-Studie (Wang et al., 2020): 16 × ln(Jahre) + 31"><?= htmlspecialchars($ageInfo['human_label'], ENT_QUOTES, 'UTF-8') ?></span><?php endif; ?>)</dd></div>
                         <div><dt>Geschlecht</dt><dd><?= htmlspecialchars($genderLabels[$profile['gender']] ?? 'Unbekannt', ENT_QUOTES, 'UTF-8') ?><?= !empty($profile['neutered']) ? ' (kastriert)' : '' ?></dd></div>
                         <div><dt>Fellfarbe / Merkmale</dt><dd><?= htmlspecialchars((string)($profile['coat_color'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>Mikrochip</dt><dd class="dog-mono"><?= htmlspecialchars((string)($profile['microchip_number'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
