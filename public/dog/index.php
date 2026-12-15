@@ -1007,8 +1007,13 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                                                 <div>
                                                     <dt class="dog-nowrap">Bank-Vertrag</dt>
                                                     <dd>
-                                                        <?php if (Auth::hasPermission('finance_read')): ?>
-                                                            <a href="../bank/contracts.php" class="dog-contract-link">
+                                                        <?php if (Auth::hasPermission('finance_read') && !empty($ins['bank_contract_id'])): ?>
+                                                            <?php
+                                                            $contractUrl = '../bank/contracts.php'
+                                                                . (($ins['contract_status'] ?? 'aktiv') !== 'aktiv' ? '?status=all' : '')
+                                                                . '#contract-' . (int)$ins['bank_contract_id'];
+                                                            ?>
+                                                            <a href="<?= htmlspecialchars($contractUrl, ENT_QUOTES, 'UTF-8') ?>" class="dog-contract-link">
                                                                 🏦 <?= htmlspecialchars((string)$ins['contract_name'], ENT_QUOTES, 'UTF-8') ?> ↗
                                                             </a>
                                                         <?php else: ?>
