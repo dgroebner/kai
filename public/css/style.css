@@ -14713,6 +14713,18 @@ body.wisdom-modal-open {
     word-break: break-word;
 }
 
+.dog-kv-sub {
+    display: block;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    line-height: 1.25;
+    margin-top: 0.15rem;
+}
+
+.dog-contract-link {
+    font-weight: 600;
+}
+
 .dog-modal-body {
     padding: 1.15rem 1.25rem;
 }

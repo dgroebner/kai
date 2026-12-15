@@ -972,7 +972,7 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                                                     <dd>
                                                         <strong><?= number_format((float)$ins['effective_monthly_premium'], 2, ',', '.') ?> € / Mon.</strong>
                                                         <?php if (!empty($ins['premium_from_contract'])): ?>
-                                                            <span class="text-muted">(aus Bank-Vertrag)</span>
+                                                            <span class="dog-kv-sub">aus Bank-Vertrag</span>
                                                         <?php endif; ?>
                                                     </dd>
                                                 </div>
@@ -994,11 +994,29 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                                                 </div>
                                             <?php endif; ?>
                                             <?php if (!empty($ins['contract_name'])): ?>
+                                                <?php
+                                                $freqMap = [
+                                                    'monatlich' => 'monatlich',
+                                                    'vierteljaehrlich' => 'vierteljährlich',
+                                                    'halbjaehrlich' => 'halbjährlich',
+                                                    'jaehrlich' => 'jährlich',
+                                                    'einmalig' => 'einmalig',
+                                                ];
+                                                $freqLabel = $freqMap[(string)($ins['contract_frequency'] ?? '')] ?? (string)($ins['contract_frequency'] ?? '');
+                                                ?>
                                                 <div>
-                                                    <dt>Bank-Vertrag</dt>
+                                                    <dt class="dog-nowrap">Bank-Vertrag</dt>
                                                     <dd>
-                                                        🏦 <?= htmlspecialchars((string)$ins['contract_name'], ENT_QUOTES, 'UTF-8') ?>
-                                                        (<?= number_format((float)$ins['contract_amount'], 2, ',', '.') ?> € / <?= htmlspecialchars((string)$ins['contract_frequency'], ENT_QUOTES, 'UTF-8') ?>)
+                                                        <?php if (Auth::hasPermission('finance_read')): ?>
+                                                            <a href="../bank/contracts.php" class="dog-contract-link">
+                                                                🏦 <?= htmlspecialchars((string)$ins['contract_name'], ENT_QUOTES, 'UTF-8') ?> ↗
+                                                            </a>
+                                                        <?php else: ?>
+                                                            <span>🏦 <?= htmlspecialchars((string)$ins['contract_name'], ENT_QUOTES, 'UTF-8') ?></span>
+                                                        <?php endif; ?>
+                                                        <span class="dog-kv-sub dog-nowrap">
+                                                            <?= number_format((float)$ins['contract_amount'], 2, ',', '.') ?> € / <?= htmlspecialchars($freqLabel, ENT_QUOTES, 'UTF-8') ?>
+                                                        </span>
                                                     </dd>
                                                 </div>
                                             <?php endif; ?>
