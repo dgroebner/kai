@@ -1501,6 +1501,7 @@ CREATE TABLE IF NOT EXISTS `dog_profiles` (
     `neutered` TINYINT(1) NOT NULL DEFAULT 0,
     `coat_color` VARCHAR(120) NULL,
     `microchip_number` VARCHAR(64) NULL,
+    `eu_pet_passport_number` VARCHAR(64) NULL,
     `tasso_number` VARCHAR(64) NULL,
     `findefix_number` VARCHAR(64) NULL,
     `tax_tag_number` VARCHAR(64) NULL,

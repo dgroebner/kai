@@ -371,24 +371,37 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                     <?= htmlspecialchars((string)($profile['microchip_number'] ?: 'Kein Chip hinterlegt'), ENT_QUOTES, 'UTF-8') ?>
                 </div>
                 <div class="dog-quick-meta">
+                    <?php if (!empty($profile['eu_pet_passport_number'])): ?>
+                        EU-Pass: <strong class="dog-mono"><?= htmlspecialchars((string)$profile['eu_pet_passport_number'], ENT_QUOTES, 'UTF-8') ?></strong><br>
+                    <?php endif; ?>
                     <?php if (!empty($profile['tasso_number'])): ?>
                         TASSO: <strong><?= htmlspecialchars((string)$profile['tasso_number'], ENT_QUOTES, 'UTF-8') ?></strong>
                     <?php endif; ?>
                     <?php if (!empty($profile['findefix_number'])): ?>
                         <?= !empty($profile['tasso_number']) ? ' · ' : '' ?>Findefix: <strong><?= htmlspecialchars((string)$profile['findefix_number'], ENT_QUOTES, 'UTF-8') ?></strong>
                     <?php endif; ?>
-                    <?php if (empty($profile['tasso_number']) && empty($profile['findefix_number'])): ?>
+                    <?php if (empty($profile['eu_pet_passport_number']) && empty($profile['tasso_number']) && empty($profile['findefix_number'])): ?>
                         TASSO / Findefix noch nicht hinterlegt
                     <?php endif; ?>
                 </div>
-                <?php if (!empty($profile['microchip_number'])): ?>
+                <?php if (!empty($profile['microchip_number']) || !empty($profile['eu_pet_passport_number'])): ?>
                     <div class="dog-quick-actions">
-                        <button type="button"
-                                class="btn btn-sm btn-outline js-copy-text"
-                                data-copy="<?= htmlspecialchars((string)$profile['microchip_number'], ENT_QUOTES, 'UTF-8') ?>"
-                                data-read-interactive="1">
-                            📋 Chip kopieren
-                        </button>
+                        <?php if (!empty($profile['microchip_number'])): ?>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline js-copy-text"
+                                    data-copy="<?= htmlspecialchars((string)$profile['microchip_number'], ENT_QUOTES, 'UTF-8') ?>"
+                                    data-read-interactive="1">
+                                📋 Chip kopieren
+                            </button>
+                        <?php endif; ?>
+                        <?php if (!empty($profile['eu_pet_passport_number'])): ?>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline js-copy-text"
+                                    data-copy="<?= htmlspecialchars((string)$profile['eu_pet_passport_number'], ENT_QUOTES, 'UTF-8') ?>"
+                                    data-read-interactive="1">
+                                📘 Pass kopieren
+                            </button>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>
@@ -1100,6 +1113,7 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                         <div><dt>Geschlecht</dt><dd><?= htmlspecialchars($genderLabels[$profile['gender']] ?? 'Unbekannt', ENT_QUOTES, 'UTF-8') ?><?= !empty($profile['neutered']) ? ' (kastriert)' : '' ?></dd></div>
                         <div><dt>Fellfarbe / Merkmale</dt><dd><?= htmlspecialchars((string)($profile['coat_color'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>Mikrochip</dt><dd class="dog-mono"><?= htmlspecialchars((string)($profile['microchip_number'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
+                        <div><dt>EU-Heimtierausweis</dt><dd class="dog-mono"><?= htmlspecialchars((string)($profile['eu_pet_passport_number'] ?: '—'), ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>TASSO / Findefix</dt><dd><?= htmlspecialchars(trim(($profile['tasso_number'] ?: '') . ' / ' . ($profile['findefix_number'] ?: ''), ' /') ?: '—', ENT_QUOTES, 'UTF-8') ?></dd></div>
                         <div><dt>Haustierarzt</dt><dd><?= htmlspecialchars((string)($profile['vet_name'] ?: '—'), ENT_QUOTES, 'UTF-8') ?><?php if (!empty($profile['vet_phone'])): ?> <span class="dog-nowrap">(<a href="tel:<?= htmlspecialchars(preg_replace('/[^0-9+]/', '', (string)$profile['vet_phone']), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string)$profile['vet_phone'], ENT_QUOTES, 'UTF-8') ?></a>)</span><?php endif; ?></dd></div>
                         <?php if ($vetWebsiteUrl !== ''): ?>
@@ -1337,6 +1351,10 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                 <div class="form-group">
                     <label for="prof-chip">Mikrochip-Nummer</label>
                     <input type="text" id="prof-chip" name="microchip_number" class="form-control" value="<?= htmlspecialchars((string)($profile['microchip_number'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+                <div class="form-group">
+                    <label for="prof-eu-passport">EU-Heimtierausweis-Nr.</label>
+                    <input type="text" id="prof-eu-passport" name="eu_pet_passport_number" class="form-control" placeholder="z. B. DE 01 123456789" value="<?= htmlspecialchars((string)($profile['eu_pet_passport_number'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                 </div>
                 <div class="form-group">
                     <label for="prof-tasso">TASSO-Nummer</label>

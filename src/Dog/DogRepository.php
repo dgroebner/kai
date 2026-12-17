@@ -66,6 +66,7 @@ class DogRepository
             ':neutered' => !empty($data['neutered']) ? 1 : 0,
             ':coat_color' => $this->nullableString($data['coat_color'] ?? null, 120),
             ':microchip_number' => $this->nullableString($data['microchip_number'] ?? null, 64),
+            ':eu_pet_passport_number' => $this->nullableString($data['eu_pet_passport_number'] ?? null, 64),
             ':tasso_number' => $this->nullableString($data['tasso_number'] ?? null, 64),
             ':findefix_number' => $this->nullableString($data['findefix_number'] ?? null, 64),
             ':tax_tag_number' => $this->nullableString($data['tax_tag_number'] ?? null, 64),
@@ -95,6 +96,7 @@ class DogRepository
                 neutered = :neutered,
                 coat_color = :coat_color,
                 microchip_number = :microchip_number,
+                eu_pet_passport_number = :eu_pet_passport_number,
                 tasso_number = :tasso_number,
                 findefix_number = :findefix_number,
                 tax_tag_number = :tax_tag_number,
@@ -121,7 +123,7 @@ class DogRepository
 
         $sql = 'INSERT INTO dog_profiles (
             name, breed, birth_date, gender, neutered, coat_color,
-            microchip_number, tasso_number, findefix_number,
+            microchip_number, eu_pet_passport_number, tasso_number, findefix_number,
             tax_tag_number, tax_tag_municipality, tax_tag_issued_at,
             vet_name, vet_phone, vet_address, vet_website,
             emergency_vet_name, emergency_vet_phone,
@@ -129,7 +131,7 @@ class DogRepository
             expected_adult_weight_kg, meals_per_day, active_food_id
         ) VALUES (
             :name, :breed, :birth_date, :gender, :neutered, :coat_color,
-            :microchip_number, :tasso_number, :findefix_number,
+            :microchip_number, :eu_pet_passport_number, :tasso_number, :findefix_number,
             :tax_tag_number, :tax_tag_municipality, :tax_tag_issued_at,
             :vet_name, :vet_phone, :vet_address, :vet_website,
             :emergency_vet_name, :emergency_vet_phone,
