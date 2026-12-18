@@ -132,6 +132,42 @@ function initKassenbonAnalysis() {
             unlinkBtn.disabled = false;
         }
     });
+
+    // Click Delegation für Beleg löschen
+    document.addEventListener('click', async (e) => {
+        const deleteBtn = e.target.closest('.js-delete-receipt-btn');
+        if (!deleteBtn) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const receiptId = parseInt(deleteBtn.dataset.receiptId || '', 10);
+        if (!receiptId || receiptId <= 0) return;
+
+        const storeName = (deleteBtn.dataset.receiptStore || '').trim();
+        const label = storeName ? `„${storeName}“` : `#${receiptId}`;
+        if (!confirm(`Möchtest du den Beleg ${label} wirklich unwiderruflich löschen?`)) {
+            return;
+        }
+
+        try {
+            deleteBtn.disabled = true;
+            const res = await KaiHttp.postJson('api.php', {
+                action: 'delete_receipt',
+                receipt_id: receiptId
+            });
+
+            if (res && res.success) {
+                window.location.href = 'index.php';
+            } else {
+                alert(res?.error || 'Fehler beim Löschen des Belegs.');
+                deleteBtn.disabled = false;
+            }
+        } catch (err) {
+            alert('Netzwerk- oder Serverfehler.');
+            deleteBtn.disabled = false;
+        }
+    });
 }
 
 function filterByCategory(catName) {

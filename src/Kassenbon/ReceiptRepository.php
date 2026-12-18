@@ -509,4 +509,46 @@ class ReceiptRepository
 
         return null;
     }
+
+    /**
+     * Löscht einen Kassenbon/Beleg inklusive aller Positionen (ON DELETE CASCADE)
+     * und löst ggf. vorhandene Verknüpfungen in vehicle_charges.
+     */
+    public function deleteReceipt(int $receiptId): bool
+    {
+        $this->db->beginTransaction();
+
+        try {
+            try {
+                $stmtCharges = $this->db->prepare(
+                    "UPDATE vehicle_charges SET receipt_id = NULL, receipt_item_id = NULL WHERE receipt_id = :receipt_id"
+                );
+                $stmtCharges->execute([':receipt_id' => $receiptId]);
+            } catch (\Throwable $e) {
+                $this->logger->warn("ReceiptRepository: Ladevorgangs-Verknüpfung für Bon #$receiptId konnte nicht gelöst werden.", [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            $stmt = $this->db->prepare("DELETE FROM kb_receipts WHERE id = :id");
+            $stmt->execute([':id' => $receiptId]);
+            $deleted = $stmt->rowCount() > 0;
+
+            $this->db->commit();
+
+            if ($deleted) {
+                $this->logger->info("ReceiptRepository: Bon #$receiptId gelöscht.");
+            }
+
+            return $deleted;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            $this->logger->error("ReceiptRepository: Fehler beim Löschen von Bon #$receiptId.", [
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
+    }
 }

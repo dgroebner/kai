@@ -160,7 +160,18 @@ try {
                 <?php endforeach; ?>
             </div>
         </div>
-        <a href="index.php" class="btn btn-outline">&larr; Zurück zu Rechnungen</a>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <?php if (Auth::hasPermission('ebon_write')): ?>
+                <button type="button"
+                        class="btn btn-outline js-delete-receipt-btn"
+                        data-receipt-id="<?= (int)$receipt['id'] ?>"
+                        data-receipt-store="<?= htmlspecialchars($receipt['store'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                        style="color: var(--color-red, #ef4444); border-color: var(--color-red, #ef4444);">
+                    🗑️ Löschen
+                </button>
+            <?php endif; ?>
+            <a href="index.php" class="btn btn-outline">&larr; Zurück zu Rechnungen</a>
+        </div>
     </header>
 
 <?php
