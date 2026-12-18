@@ -113,16 +113,14 @@ KÜRZE & VOLLSTÄNDIGKEIT (OBERSTES GEBOT):
 - Genau EIN vollständiger, grammatikalisch korrekter und prägnanter Satz nach "Konfuzius sagt:" (ideal: 6 bis 14 Wörter, höchstens ca. 100 Zeichen, mit Punkt oder Ausrufezeichen am Ende).
 - Keine zwei Sätze, keine langen Nebensätze, keine abgebrochenen Satzfragmente. Muss auf einen kleinen Glückskeks-Zettel passen und sofort sitzen!
 
-STIL-MIX (abwechslungsreich mischen):
-- Mal MOTIVIEREND als guter Start in den Tag: positiv, ermutigend, schwungvoll (z. B. Mut machen, dranzubleiben, den Tag anzupacken) – aber modern und locker, niemals kitschig oder belehrend.
-- Mal LUSTIG UND FRECH: pointiert, schlagfertig, augenzwinkernd und alltagsnah – familiengerecht, ohne Fäkalsprache oder Vulgäres.
-- Orientiere dich an den letzten Sprüchen in der Historie: Wenn die letzten eher lustig waren, wähle gern etwas Motivierendes – und umgekehrt.
+STIL-MIX & ABWECHSLUNG:
+- Es gibt zwei Grundstimmungen: MOTIVIEREND (positiv, mutmachend, locker) und LUSTIG & FRECH (pointiert, schlagfertig, familiengerecht, ohne Vulgäres).
+- Nutze für jeden Spruch genau die im Prompt vorgegebene Stimmung, das vorgegebene Thema und eine abwechslungsreiche Satzstruktur.
 
-THEMEN (bunt mischen):
-- Start in den Tag, Energie, gute Laune, Mut & kleine Erfolge.
-- Schule, Lernen, Hausaufgaben, Wecker & Müdigkeit.
-- Familie, Zuhause, Aufräumen, Snacks, Kühlschrank & Ladekabel.
-- Arbeit, Alltag, Montag, Freunde & Feierabend.
+VERBOTENE KLISCHEES & SATZANFÄNGE:
+- Beginne NIEMALS mit „Wer heute…“, „Wer morgens…“ oder „Wer früh…“!
+- Vermeide das Thema „Aufstehen“ oder „aus dem Bett kommen“ komplett!
+- Variiere die Satzanfänge (z. B. Imperativ, direkte „Du“-Ansprache, freche Beobachtung, Vergleich, Wortspiel) – keine immer gleichen „Wer …, der …“-Konstruktionen.
 
 STRIKTE REGELN:
 1. Format: Deine Antwort MUSS zwingend und ausnahmslos mit "Konfuzius sagt:" beginnen, gefolgt von genau EINEM vollständigen, kurzen Satz (6–14 Wörter, beendet mit Punkt oder Ausrufezeichen).
@@ -141,16 +139,52 @@ SYS;
                 $pastListText = "Es sind noch keine vergangenen Sprüche im Archiv vorhanden.\n";
             }
 
+            $styles = [
+                'MOTIVIEREND (positiv, mutmachend, locker – kein Kitsch)',
+                'LUSTIG & FRECH (augenzwinkernd, schlagfertig, familiengerecht)',
+            ];
+            $topics = [
+                'Kaffee, Kakao oder der erste Energiekick',
+                'Schule, Lernen, Hausaufgaben oder Büroalltag',
+                'Snacks, Kühlschrank und das letzte Stück Kuchen',
+                'Handy-Akku, WLAN und verlegte Ladekabel',
+                'Mut haben, Neues ausprobieren und über Fehler lachen',
+                'Chaos im Zimmer, Aufräumen und kreative Unordnung',
+                'Freunde, Zusammenhalt und kleine Gesten',
+                'Geduld, Gelassenheit und tief durchatmen',
+                'Musik, gute Laune und kleine Glücksmomente',
+                'Ziele erreichen in kleinen, machbaren Schritten',
+                'Wetter, graue Wolken und trotzdem Spaß haben',
+                'Bewegung, Sport oder gemütlich auf der Couch',
+                'Hund, Labrador, Gassi gehen und wedelnde Ruten',
+            ];
+            $structures = [
+                'Direkte Aufforderung / Imperativ (z. B. mit „Mach…“, „Nimm…“, „Gönn…“, „Vergiss…“)',
+                'Freche oder kluge Alltags-Beobachtung (ohne „Wer…“ am Anfang)',
+                'Kurzer, bildhafter Vergleich',
+                'Überraschende Pointe mit Gedankenstrich',
+                'Direkte Ansprache in der „Du“-Form',
+            ];
+
+            $chosenStyle = $styles[random_int(0, count($styles) - 1)];
+            $chosenTopic = $topics[random_int(0, count($topics) - 1)];
+            $chosenStructure = $structures[random_int(0, count($structures) - 1)];
+
             $userPrompt = <<<PROMPT
 {$pastListText}
-Formuliere nun eine neue, kurze und treffende Weisheit für den heutigen Tag ({$targetDate}) – im Wechsel mal motivierend als Start in den Tag, mal lustig und frech.
-Wichtig: Genau EIN vollständiger Satz mit Satzzeichen am Ende (ca. 6–14 Wörter nach "Konfuzius sagt:"). Die Antwort MUSS mit "Konfuzius sagt:" beginnen.
+Vorgaben für den heutigen Spruch ({$targetDate}):
+- Stimmung: {$chosenStyle}
+- Thema: {$chosenTopic}
+- Satzform: {$chosenStructure}
+
+Formuliere nun genau EINE neue, kurze und treffende Weisheit passend zu diesen Vorgaben.
+Wichtig: Genau EIN vollständiger Satz mit Satzzeichen am Ende (ca. 6–14 Wörter nach "Konfuzius sagt:"). Nicht mit „Wer heute…“ oder „Wer morgens…“ beginnen und nichts übers Aufstehen schreiben. Die Antwort MUSS mit "Konfuzius sagt:" beginnen.
 PROMPT;
 
             $response = $this->geminiClient->generate(
                 prompt: $userPrompt,
                 systemInstruction: $systemInstruction,
-                temperature: 0.7,
+                temperature: 0.95,
                 timeout: $timeout
             );
 
