@@ -156,6 +156,35 @@ class TronityTelemetrySync
                 $this->logger->warn("TronityTelemetrySync: Fehler bei Neuberechnung von Heimladungen: " . $re->getMessage());
             }
 
+            // Offene Unterwegs-Ladungen ohne aufgelöste Ladestation nachholen
+            try {
+                $unresolvedCharges = $this->chargeRepo->getUnresolvedPublicCharges(5);
+                if (!empty($unresolvedCharges)) {
+                    $locService = new ChargingLocationService(logger: $this->logger);
+                    $resolvedCount = 0;
+                    foreach ($unresolvedCharges as $unresolved) {
+                        $stationInfo = $locService->resolveStation(
+                            (float)$unresolved['lat'],
+                            (float)$unresolved['lon'],
+                            $unresolved['charge_mode'] ?? null
+                        );
+                        if ($stationInfo && (!empty($stationInfo['station_name']) || !empty($stationInfo['station_operator']))) {
+                            $this->chargeRepo->updateChargeLocation(
+                                (int)$unresolved['id'],
+                                $stationInfo['station_name'],
+                                $stationInfo['station_operator']
+                            );
+                            $resolvedCount++;
+                        }
+                    }
+                    if ($resolvedCount > 0) {
+                        $this->logger->info("TronityTelemetrySync: {$resolvedCount} offene Ladestation(en) nachträglich aufgelöst.");
+                    }
+                }
+            } catch (\Throwable $le) {
+                $this->logger->warn("TronityTelemetrySync: Nachträgliche Stationsauflösung übersprungen: " . $le->getMessage());
+            }
+
             // Reisen mit Lade- und Fahrtdaten abgleichen
             try {
                 $telemetryTracker = new \Kai\Tools\Car\TripTelemetryTracker(logger: $this->logger);

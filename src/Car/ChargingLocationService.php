@@ -11,6 +11,12 @@ use Throwable;
  */
 class ChargingLocationService
 {
+    private const OVERPASS_ENDPOINTS = [
+        'https://overpass-api.de/api/interpreter',
+        'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+    ];
+
     private Logger $logger;
     private ?string $orsApiKey;
 
@@ -161,38 +167,55 @@ class ChargingLocationService
     }
 
     /**
-     * Ruft die Overpass API ab, um Ladesäulen im Umkreis von 250m zu finden.
+     * Ruft die Overpass API (inkl. Ausweich-Mirrors) ab, um Ladesäulen im Umkreis von 250m zu finden.
      */
     private function queryOverpass(float $lat, float $lon, ?string $chargeMode = null): ?array
     {
-        $overpassUrl = 'https://overpass-api.de/api/interpreter';
         $ql = sprintf(
-            '[out:json][timeout:5];(node["amenity"="charging_station"](around:250,%.6f,%.6f);way["amenity"="charging_station"](around:250,%.6f,%.6f););out tags center 5;',
+            '[out:json][timeout:8];(node["amenity"="charging_station"](around:250,%.6f,%.6f);way["amenity"="charging_station"](around:250,%.6f,%.6f););out tags center 5;',
             $lat,
             $lon,
             $lat,
             $lon
         );
 
-        try {
-            $ch = curl_init($overpassUrl);
-            curl_setopt_array($ch, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => 'data=' . urlencode($ql),
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 6,
-                CURLOPT_HTTPHEADER => [
-                    'User-Agent: Kai-ChargingLocation/1.0 (https://kai.agent-smith.de; contact: kai@agent-smith.de)',
-                    'Accept: application/json',
-                ],
-            ]);
+        foreach (self::OVERPASS_ENDPOINTS as $overpassUrl) {
+            try {
+                $ch = curl_init($overpassUrl);
+                curl_setopt_array($ch, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => 'data=' . urlencode($ql),
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 4,
+                    CURLOPT_TIMEOUT => 10,
+                    CURLOPT_HTTPHEADER => [
+                        'User-Agent: Kai-ChargingLocation/1.0 (https://kai.agent-smith.de; contact: kai@agent-smith.de)',
+                        'Accept: application/json',
+                    ],
+                ]);
 
-            $response = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
+                $response = curl_exec($ch);
+                $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlError = curl_error($ch);
+                curl_close($ch);
 
-            if ($httpCode === 200 && is_string($response)) {
+                if ($response === false || $httpCode !== 200 || !is_string($response)) {
+                    $this->logger->warn('ChargingLocationService: Overpass-Abfrage fehlgeschlagen.', [
+                        'endpoint' => $overpassUrl,
+                        'http_code' => $httpCode,
+                        'error' => $curlError ?: null,
+                    ]);
+                    continue;
+                }
+
                 $data = json_decode($response, true);
+                if (!is_array($data)) {
+                    $this->logger->warn('ChargingLocationService: Ungültige JSON-Antwort von Overpass.', [
+                        'endpoint' => $overpassUrl,
+                    ]);
+                    continue;
+                }
+
                 $elements = $data['elements'] ?? [];
 
                 if (!empty($elements)) {
@@ -233,9 +256,22 @@ class ChargingLocationService
                         'tags' => $tags,
                     ];
                 }
+
+                if (!empty($data['remark'])) {
+                    $this->logger->warn('ChargingLocationService: Overpass-Hinweis ohne Treffer, versuche nächsten Mirror.', [
+                        'endpoint' => $overpassUrl,
+                        'remark' => (string)$data['remark'],
+                    ]);
+                    continue;
+                }
+
+                // Reguläre leere Antwort: im Umkreis ist tatsächlich keine Ladestation eingetragen
+                return null;
+            } catch (Throwable $e) {
+                $this->logger->warn("ChargingLocationService: Overpass Fehler ({$e->getMessage()})", [
+                    'endpoint' => $overpassUrl,
+                ]);
             }
-        } catch (Throwable $e) {
-            $this->logger->warn("ChargingLocationService: Overpass Fehler ({$e->getMessage()})");
         }
 
         return null;
@@ -299,6 +335,8 @@ class ChargingLocationService
         if (empty($raw)) {
             return null;
         }
+
+        $lower = mb_strtolower($raw);
 
         if (str_contains($lower, 'vattenfall') || str_contains($lower, 'incharge')) {
             return 'Vattenfall InCharge';
