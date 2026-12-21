@@ -177,20 +177,21 @@ class ChargingLocationService
     }
 
     /**
-     * Fragt die OpenChargeMap API (v3) nach Ladestationen im Umkreis von 250 m ab.
+     * Fragt die OpenChargeMap API (v3) nach Ladestationen im Umkreis von 300 m ab.
      */
     private function queryOpenChargeMap(float $lat, float $lon, ?string $chargeMode = null): ?array
     {
         $apiKey = trim((string)($this->ocmApiKey ?? ''));
         if ($apiKey === '') {
+            $this->logger->info('ChargingLocationService: OpenChargeMap übersprungen (OPENCHARGEMAP_API_KEY nicht gesetzt).');
             return null;
         }
 
         $url = 'https://api.openchargemap.io/v3/poi/?' . http_build_query([
             'latitude' => $lat,
             'longitude' => $lon,
-            'distance' => 0.25,
-            'distanceunit' => 'km',
+            'distance' => 0.3,
+            'distanceunit' => 'KM',
             'maxresults' => 10,
             'compact' => 'false',
             'verbose' => 'false',
@@ -224,6 +225,11 @@ class ChargingLocationService
 
             $pois = json_decode($response, true);
             if (!is_array($pois) || empty($pois)) {
+                $this->logger->info('ChargingLocationService: OpenChargeMap lieferte keinen Treffer im Umkreis.', [
+                    'lat' => $lat,
+                    'lon' => $lon,
+                    'distance_km' => 0.3,
+                ]);
                 return null;
             }
 
