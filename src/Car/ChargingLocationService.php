@@ -36,19 +36,38 @@ class ChargingLocationService
     public function resolveStation(float $lat, float $lon, ?string $chargeMode = null): ?array
     {
         // 1. OpenChargeMap (primär, sofern OPENCHARGEMAP_API_KEY konfiguriert ist)
+        // Falls eine Quelle nur ohne echten Betreiber trifft, merken wir sie als Fallback
+        // und prüfen die weiteren Quellen, um möglichst einen konkreten Betreiber zu finden.
+        $fallbackStation = null;
         $station = $this->queryOpenChargeMap($lat, $lon, $chargeMode);
+        if ($station !== null && empty($station['operator'])) {
+            $fallbackStation = $station;
+            $station = null;
+        }
 
         // 2. Fallback: Bundesnetzagentur-Ladesäulenregister via InfraNode (offizielle DE-Daten, ohne API-Key)
         if ($station === null) {
             $station = $this->queryBnetzaViaInfraNode($lat, $lon, $chargeMode);
+            if ($station !== null && empty($station['operator'])) {
+                $fallbackStation ??= $station;
+                $station = null;
+            }
         }
 
         // 3. Fallback: Overpass API, danach direkter Fallback auf OSM 0.6 API (map.json)
         if ($station === null) {
             $station = $this->queryOverpass($lat, $lon, $chargeMode);
+            if ($station !== null && empty($station['operator'])) {
+                $fallbackStation ??= $station;
+                $station = null;
+            }
         }
         if ($station === null) {
             $station = $this->queryOsmMapApi($lat, $lon, $chargeMode);
+        }
+
+        if ($station === null) {
+            $station = $fallbackStation;
         }
 
         if ($station !== null) {
@@ -284,7 +303,7 @@ class ChargingLocationService
 
             $best = $candidates[0]['poi'];
             $rawOperator = trim((string)($best['OperatorInfo']['Title'] ?? ''));
-            if ($rawOperator === '' || str_contains(mb_strtolower($rawOperator), 'unknown operator') || mb_strtolower($rawOperator) === 'unknown') {
+            if ($this->isPlaceholderOperator($rawOperator)) {
                 $rawOperator = null;
             }
             $name = trim((string)($best['AddressInfo']['Title'] ?? '')) ?: null;
@@ -621,9 +640,37 @@ class ChargingLocationService
             $data = json_decode($response, true);
             $elements = is_array($data) ? ($data['elements'] ?? []) : [];
 
-            $stations = array_values(array_filter($elements, static function (mixed $el): bool {
-                return is_array($el) && (($el['tags']['amenity'] ?? null) === 'charging_station');
-            }));
+            // Node-Koordinaten für die Zentroid-Berechnung von way-Elementen sammeln
+            $nodeCoords = [];
+            foreach ($elements as $el) {
+                if (is_array($el) && ($el['type'] ?? null) === 'node' && isset($el['id'], $el['lat'], $el['lon'])) {
+                    $nodeCoords[(int)$el['id']] = [(float)$el['lat'], (float)$el['lon']];
+                }
+            }
+
+            $stations = [];
+            foreach ($elements as $el) {
+                if (!is_array($el) || (($el['tags']['amenity'] ?? null) !== 'charging_station')) {
+                    continue;
+                }
+                if (!isset($el['lat'], $el['lon']) && !isset($el['center']['lat'], $el['center']['lon']) && !empty($el['nodes']) && is_array($el['nodes'])) {
+                    $sumLat = 0.0;
+                    $sumLon = 0.0;
+                    $cnt = 0;
+                    foreach ($el['nodes'] as $nodeId) {
+                        $nid = (int)$nodeId;
+                        if (isset($nodeCoords[$nid])) {
+                            $sumLat += $nodeCoords[$nid][0];
+                            $sumLon += $nodeCoords[$nid][1];
+                            $cnt++;
+                        }
+                    }
+                    if ($cnt > 0) {
+                        $el['center'] = ['lat' => $sumLat / $cnt, 'lon' => $sumLon / $cnt];
+                    }
+                }
+                $stations[] = $el;
+            }
 
             if (empty($stations)) {
                 return null;
@@ -738,6 +785,26 @@ class ChargingLocationService
         }
 
         return null;
+    }
+
+    /**
+     * Erkennt generische Platzhalter-Betreiber (z. B. aus OpenChargeMap).
+     */
+    private function isPlaceholderOperator(?string $raw): bool
+    {
+        $trimmed = trim((string)($raw ?? ''));
+        if ($trimmed === '') {
+            return true;
+        }
+        $lower = trim(mb_strtolower($trimmed), "() \t\n\r");
+        return $lower === ''
+            || $lower === 'unknown'
+            || $lower === 'unknown operator'
+            || str_contains($lower, 'unknown operator')
+            || str_contains($lower, 'business owner at location')
+            || $lower === 'private'
+            || $lower === 'n/a'
+            || $lower === 'none';
     }
 
     /**
