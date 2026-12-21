@@ -248,7 +248,7 @@ class GeocodingService
                 $feature = $data['features'][0] ?? null;
                 if ($feature && isset($feature['geometry']['coordinates'])) {
                     $props = $feature['properties'] ?? [];
-                    if (!$this->isGeocodeMatchPlausible($checkQuery, $props)) {
+                    if (!$this->isGeocodeMatchPlausible($checkQuery, $props, $feature['geometry']['coordinates'])) {
                         $this->logger->info("GeocodingService: ORS free-text Treffer ist geografisch unplausibel für '{$checkQuery}', suche weiter.");
                     } elseif (preg_match('/\d/', $address) && ($props['match_type'] ?? '') === 'fallback' && in_array($props['layer'] ?? '', ['locality', 'county', 'region', 'country'], true)) {
                         $this->logger->info("GeocodingService: ORS free-text lieferte nur Fallback-Zentroid für '{$address}', merke als Fallback vor.");
@@ -331,6 +331,8 @@ class GeocodingService
                     'postalcode' => $postalcode,
                     'locality' => $loc,
                     'country' => 'DE',
+                    'boundary.country' => 'DE',
+                    'size' => 1,
                 ];
                 if ($street !== '') {
                     $queryParams['address'] = $street;
@@ -369,7 +371,7 @@ class GeocodingService
                                     'display_name' => (string)($props['label'] ?? $address),
                                 ];
                             }
-                        } elseif (!$this->isGeocodeMatchPlausible($address, $props)) {
+                        } elseif (!$this->isGeocodeMatchPlausible($address, $props, $feature['geometry']['coordinates'])) {
                             $this->logger->info("GeocodingService: ORS structured Treffer ist geografisch unplausibel für '{$address}', suche weiter.");
                         } else {
                             $coords = $feature['geometry']['coordinates']; // [lon, lat]
@@ -444,10 +446,36 @@ class GeocodingService
 
     /**
      * Prüft, ob ein Geocoding-Treffer plausibel zur Suchanfrage passt.
-     * Verhindert grobe Verwechslungen (z. B. gleiche Straße in einem völlig anderen Bundesland oder falscher Ort).
+     * Verhindert grobe Verwechslungen (z. B. falsches Land, andere PLZ oder falscher Ort).
      */
-    private function isGeocodeMatchPlausible(string $query, array $properties): bool
+    private function isGeocodeMatchPlausible(string $query, array $properties, ?array $coordinates = null): bool
     {
+        $queryLower = mb_strtolower($query);
+        $expectsGermany = str_contains($queryLower, 'deutschland')
+            || str_contains($queryLower, 'germany')
+            || (bool)preg_match('/\b\d{5}\b/', $query);
+
+        // 0. Länder-Prüfung: Verhindert Auslandstreffer (z. B. Elfenbeinküste bei "Bingeweg")
+        if ($expectsGermany) {
+            $countryA = strtoupper(trim((string)($properties['country_a'] ?? '')));
+            $country = mb_strtolower(trim((string)($properties['country'] ?? '')));
+            if ($countryA !== '' && $countryA !== 'DEU') {
+                return false;
+            }
+            if ($country !== '' && !in_array($country, ['germany', 'deutschland'], true)) {
+                return false;
+            }
+
+            // Zusätzlicher Sicherheitsnetz-Check auf Koordinaten (Deutschland liegt grob in lat 47–55.2, lon 5.5–15.5)
+            if (is_array($coordinates) && count($coordinates) >= 2) {
+                $lon = (float)$coordinates[0];
+                $lat = (float)$coordinates[1];
+                if ($lat < 47.0 || $lat > 55.2 || $lon < 5.5 || $lon > 15.5) {
+                    return false;
+                }
+            }
+        }
+
         // 1. PLZ-Prüfung: Wenn in der Suchanfrage eine 5-stellige deutsche PLZ vorkommt
         if (preg_match('/\b(\d{5})\b/', $query, $mPostal)) {
             $expectedPostal = $mPostal[1];
