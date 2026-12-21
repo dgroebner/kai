@@ -14,7 +14,6 @@ class ChargingLocationService
     private const OVERPASS_ENDPOINTS = [
         'https://overpass-api.de/api/interpreter',
         'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-        'https://overpass.kumi.systems/api/interpreter',
     ];
 
     private Logger $logger;
@@ -33,8 +32,11 @@ class ChargingLocationService
      */
     public function resolveStation(float $lat, float $lon, ?string $chargeMode = null): ?array
     {
-        // 1. Overpass API nach amenity=charging_station abfragen (Umkreis 250m)
+        // 1. Overpass API (primär) abfragen, bei Ausfall direkter Fallback auf OSM 0.6 API (map.json)
         $station = $this->queryOverpass($lat, $lon, $chargeMode);
+        if ($station === null) {
+            $station = $this->queryOsmMapApi($lat, $lon, $chargeMode);
+        }
 
         if ($station !== null) {
             $stationName = $station['name'] ?? null;
@@ -186,8 +188,8 @@ class ChargingLocationService
                     CURLOPT_POST => true,
                     CURLOPT_POSTFIELDS => 'data=' . urlencode($ql),
                     CURLOPT_RETURNTRANSFER => true,
-                    CURLOPT_CONNECTTIMEOUT => 4,
-                    CURLOPT_TIMEOUT => 10,
+                    CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_TIMEOUT => 6,
                     CURLOPT_HTTPHEADER => [
                         'User-Agent: Kai-ChargingLocation/1.0 (https://kai.agent-smith.de; contact: kai@agent-smith.de)',
                         'Accept: application/json',
@@ -212,6 +214,7 @@ class ChargingLocationService
                 if (!is_array($data)) {
                     $this->logger->warn('ChargingLocationService: Ungültige JSON-Antwort von Overpass.', [
                         'endpoint' => $overpassUrl,
+                        'snippet' => substr(trim(preg_replace('/\s+/', ' ', strip_tags($response)) ?? ''), 0, 180),
                     ]);
                     continue;
                 }
@@ -219,42 +222,10 @@ class ChargingLocationService
                 $elements = $data['elements'] ?? [];
 
                 if (!empty($elements)) {
-                    // Falls mehrere Ladesäulen vorhanden sind (z.B. DC vs AC), filtern wir passend zum Lademodus
-                    $bestElement = null;
-
-                    foreach ($elements as $el) {
-                        $tags = $el['tags'] ?? [];
-                        if (empty($tags)) {
-                            continue;
-                        }
-
-                        // Wenn wir DC geladen haben, bevorzugen wir Säulen mit CCS / High Power
-                        if ($chargeMode === 'DC') {
-                            $isDc = isset($tags['socket:type2_combo']) 
-                                || isset($tags['socket:type2_combo:output'])
-                                || isset($tags['socket:chademo'])
-                                || (isset($tags['capacity']) && (int)$tags['capacity'] >= 4);
-
-                            if ($isDc) {
-                                $bestElement = $el;
-                                break;
-                            }
-                        }
+                    $selected = $this->selectBestStationElement($elements, $lat, $lon, $chargeMode);
+                    if ($selected !== null) {
+                        return $selected;
                     }
-
-                    if ($bestElement === null) {
-                        $bestElement = $elements[0];
-                    }
-
-                    $tags = $bestElement['tags'] ?? [];
-                    $operator = $tags['operator'] ?? $tags['brand'] ?? $tags['network'] ?? null;
-                    $name = $tags['name'] ?? null;
-
-                    return [
-                        'name' => $name,
-                        'operator' => $operator,
-                        'tags' => $tags,
-                    ];
                 }
 
                 if (!empty($data['remark'])) {
@@ -275,6 +246,115 @@ class ChargingLocationService
         }
 
         return null;
+    }
+
+    /**
+     * Fallback: Fragt die offizielle OSM 0.6 map.json API in einer kleinen Bounding-Box (±150 m) ab.
+     */
+    private function queryOsmMapApi(float $lat, float $lon, ?string $chargeMode = null): ?array
+    {
+        $dLat = 150 / 111320;
+        $cosLat = max(0.1, cos(deg2rad($lat)));
+        $dLon = 150 / (111320 * $cosLat);
+
+        $bbox = sprintf('%.6f,%.6f,%.6f,%.6f', $lon - $dLon, $lat - $dLat, $lon + $dLon, $lat + $dLat);
+        $url = 'https://api.openstreetmap.org/api/0.6/map.json?bbox=' . $bbox;
+
+        try {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_HTTPHEADER => [
+                    'User-Agent: Kai-ChargingLocation/1.0 (https://kai.agent-smith.de; contact: kai@agent-smith.de)',
+                    'Accept: application/json',
+                ],
+            ]);
+
+            $response = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($response === false || $httpCode !== 200 || !is_string($response)) {
+                $this->logger->warn('ChargingLocationService: OSM-0.6-Fallback fehlgeschlagen.', [
+                    'http_code' => $httpCode,
+                    'error' => $curlError ?: null,
+                ]);
+                return null;
+            }
+
+            $data = json_decode($response, true);
+            $elements = is_array($data) ? ($data['elements'] ?? []) : [];
+
+            $stations = array_values(array_filter($elements, static function (mixed $el): bool {
+                return is_array($el) && (($el['tags']['amenity'] ?? null) === 'charging_station');
+            }));
+
+            if (empty($stations)) {
+                return null;
+            }
+
+            return $this->selectBestStationElement($stations, $lat, $lon, $chargeMode);
+        } catch (Throwable $e) {
+            $this->logger->warn("ChargingLocationService: OSM-0.6-Fallback Fehler ({$e->getMessage()})");
+        }
+
+        return null;
+    }
+
+    /**
+     * Wählt die passendste Ladestation aus OSM-Elementen (DC-Präferenz, danach geringste Distanz).
+     */
+    private function selectBestStationElement(array $elements, float $lat, float $lon, ?string $chargeMode = null): ?array
+    {
+        $candidates = [];
+
+        foreach ($elements as $el) {
+            $tags = $el['tags'] ?? [];
+            if (empty($tags)) {
+                continue;
+            }
+
+            $isDc = isset($tags['socket:type2_combo'])
+                || isset($tags['socket:type2_combo:output'])
+                || isset($tags['socket:chademo'])
+                || (isset($tags['capacity']) && (int)$tags['capacity'] >= 4);
+
+            $elLat = $el['lat'] ?? ($el['center']['lat'] ?? null);
+            $elLon = $el['lon'] ?? ($el['center']['lon'] ?? null);
+            $distSq = ($elLat !== null && $elLon !== null)
+                ? (($elLat - $lat) ** 2) + ((($elLon - $lon) * max(0.1, cos(deg2rad($lat)))) ** 2)
+                : INF;
+
+            $candidates[] = [
+                'el' => $el,
+                'is_dc' => $isDc,
+                'dist_sq' => $distSq,
+            ];
+        }
+
+        if (empty($candidates)) {
+            return null;
+        }
+
+        usort($candidates, static function (array $a, array $b) use ($chargeMode): int {
+            if ($chargeMode === 'DC' && $a['is_dc'] !== $b['is_dc']) {
+                return $a['is_dc'] ? -1 : 1;
+            }
+            return $a['dist_sq'] <=> $b['dist_sq'];
+        });
+
+        $tags = $candidates[0]['el']['tags'] ?? [];
+        $operator = $tags['operator'] ?? $tags['brand'] ?? $tags['network'] ?? null;
+        $name = $tags['name'] ?? null;
+
+        return [
+            'name' => $name,
+            'operator' => $operator,
+            'tags' => $tags,
+        ];
     }
 
     /**
