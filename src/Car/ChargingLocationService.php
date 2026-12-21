@@ -7,7 +7,8 @@ use Throwable;
 
 /**
  * Ermittelt Ladestationen, Betreiber und Karten-Links (OSM, Google Maps)
- * anhand von GPS-Koordinaten über OpenStreetMap (Overpass API) und ORS-Fallback.
+ * anhand von GPS-Koordinaten über OpenChargeMap (primär, falls API-Key gesetzt),
+ * OpenStreetMap (Overpass API / OSM 0.6 map.json Fallback) und Reverse Geocoding.
  */
 class ChargingLocationService
 {
@@ -18,11 +19,13 @@ class ChargingLocationService
 
     private Logger $logger;
     private ?string $orsApiKey;
+    private ?string $ocmApiKey;
 
-    public function __construct(?Logger $logger = null, ?string $orsApiKey = null)
+    public function __construct(?Logger $logger = null, ?string $orsApiKey = null, ?string $ocmApiKey = null)
     {
         $this->logger = $logger ?? new Logger(14);
         $this->orsApiKey = $orsApiKey ?? ($_ENV['ORS_API_KEY'] ?? null);
+        $this->ocmApiKey = $ocmApiKey ?? ($_ENV['OPENCHARGEMAP_API_KEY'] ?? null);
     }
 
     /**
@@ -32,8 +35,13 @@ class ChargingLocationService
      */
     public function resolveStation(float $lat, float $lon, ?string $chargeMode = null): ?array
     {
-        // 1. Overpass API (primär) abfragen, bei Ausfall direkter Fallback auf OSM 0.6 API (map.json)
-        $station = $this->queryOverpass($lat, $lon, $chargeMode);
+        // 1. OpenChargeMap (primär, sofern OPENCHARGEMAP_API_KEY konfiguriert ist)
+        $station = $this->queryOpenChargeMap($lat, $lon, $chargeMode);
+
+        // 2. Fallback: Overpass API, danach direkter Fallback auf OSM 0.6 API (map.json)
+        if ($station === null) {
+            $station = $this->queryOverpass($lat, $lon, $chargeMode);
+        }
         if ($station === null) {
             $station = $this->queryOsmMapApi($lat, $lon, $chargeMode);
         }
@@ -163,6 +171,120 @@ class ChargingLocationService
             }
         } catch (Throwable $e) {
             $this->logger->warn("ChargingLocationService: Nominatim reverse Fehler ({$e->getMessage()})");
+        }
+
+        return null;
+    }
+
+    /**
+     * Fragt die OpenChargeMap API (v3) nach Ladestationen im Umkreis von 250 m ab.
+     */
+    private function queryOpenChargeMap(float $lat, float $lon, ?string $chargeMode = null): ?array
+    {
+        $apiKey = trim((string)($this->ocmApiKey ?? ''));
+        if ($apiKey === '') {
+            return null;
+        }
+
+        $url = 'https://api.openchargemap.io/v3/poi/?' . http_build_query([
+            'latitude' => $lat,
+            'longitude' => $lon,
+            'distance' => 0.25,
+            'distanceunit' => 'km',
+            'maxresults' => 10,
+            'compact' => 'false',
+            'verbose' => 'false',
+        ]);
+
+        try {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_TIMEOUT => 8,
+                CURLOPT_HTTPHEADER => [
+                    'X-API-Key: ' . $apiKey,
+                    'User-Agent: Kai-ChargingLocation/1.0 (https://kai.agent-smith.de; contact: kai@agent-smith.de)',
+                    'Accept: application/json',
+                ],
+            ]);
+
+            $response = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($response === false || $httpCode !== 200 || !is_string($response)) {
+                $this->logger->warn('ChargingLocationService: OpenChargeMap-Abfrage fehlgeschlagen.', [
+                    'http_code' => $httpCode,
+                    'error' => $curlError ?: null,
+                ]);
+                return null;
+            }
+
+            $pois = json_decode($response, true);
+            if (!is_array($pois) || empty($pois)) {
+                return null;
+            }
+
+            $candidates = [];
+            foreach ($pois as $poi) {
+                if (!is_array($poi)) {
+                    continue;
+                }
+
+                $isDc = false;
+                foreach (($poi['Connections'] ?? []) as $conn) {
+                    if (!is_array($conn)) {
+                        continue;
+                    }
+                    $currentTypeId = (int)($conn['CurrentTypeID'] ?? ($conn['CurrentType']['ID'] ?? 0));
+                    $connTypeId = (int)($conn['ConnectionTypeID'] ?? ($conn['ConnectionType']['ID'] ?? 0));
+                    $currentTitle = strtoupper((string)($conn['CurrentType']['Title'] ?? ''));
+
+                    if ($currentTypeId === 30 || in_array($connTypeId, [2, 32, 33], true) || str_contains($currentTitle, 'DC')) {
+                        $isDc = true;
+                        break;
+                    }
+                }
+
+                $addr = $poi['AddressInfo'] ?? [];
+                $dist = isset($addr['Distance']) && is_numeric($addr['Distance'])
+                    ? (float)$addr['Distance']
+                    : INF;
+
+                $candidates[] = [
+                    'poi' => $poi,
+                    'is_dc' => $isDc,
+                    'dist' => $dist,
+                ];
+            }
+
+            if (empty($candidates)) {
+                return null;
+            }
+
+            usort($candidates, static function (array $a, array $b) use ($chargeMode): int {
+                if ($chargeMode === 'DC' && $a['is_dc'] !== $b['is_dc']) {
+                    return $a['is_dc'] ? -1 : 1;
+                }
+                return $a['dist'] <=> $b['dist'];
+            });
+
+            $best = $candidates[0]['poi'];
+            $rawOperator = trim((string)($best['OperatorInfo']['Title'] ?? ''));
+            if ($rawOperator === '' || str_contains(mb_strtolower($rawOperator), 'unknown operator') || mb_strtolower($rawOperator) === 'unknown') {
+                $rawOperator = null;
+            }
+            $name = trim((string)($best['AddressInfo']['Title'] ?? '')) ?: null;
+
+            return [
+                'name' => $name,
+                'operator' => $rawOperator,
+                'tags' => [],
+            ];
+        } catch (Throwable $e) {
+            $this->logger->warn("ChargingLocationService: OpenChargeMap Fehler ({$e->getMessage()})");
         }
 
         return null;
