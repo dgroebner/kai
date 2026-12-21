@@ -351,8 +351,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!btn) return;
 
         const chargeId = parseInt(btn.dataset.chargeId, 10);
+        const originalLabel = btn.textContent;
         btn.disabled = true;
-        btn.textContent = '⏳ Suche...';
+        btn.textContent = originalLabel.trim() === '🔄' ? '⏳' : '⏳ Suche...';
 
         try {
             const res = await KaiHttp.postJson('charges_api.php', {
@@ -365,12 +366,12 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 alert('Keine Station gefunden oder Fehler: ' + (res.error || 'Unbekannt'));
                 btn.disabled = false;
-                btn.textContent = '🔍 Station suchen';
+                btn.textContent = originalLabel;
             }
         } catch (err) {
             alert('Netzwerkfehler.');
             btn.disabled = false;
-            btn.textContent = '🔍 Station suchen';
+            btn.textContent = originalLabel;
         }
     });
 

@@ -935,7 +935,9 @@ if ($tab === 'trips') {
                                                 </span>
                                             <?php endif; ?>
                                             <?php if ($hasCoords && !$hasStation): ?>
-                                                <button type="button" class="btn btn-outline btn-xs js-btn-resolve-station" data-charge-id="<?= $charge['id'] ?>" title="Ladestation über OpenStreetMap ermitteln" style="font-size: 0.75rem; padding: 2px 6px;">🔍 Station suchen</button>
+                                                <button type="button" class="btn btn-outline btn-xs js-btn-resolve-station" data-charge-id="<?= $charge['id'] ?>" title="Ladestation über OpenChargeMap/OpenStreetMap ermitteln" style="font-size: 0.75rem; padding: 2px 6px;">🔍 Station suchen</button>
+                                            <?php elseif ($hasCoords && $hasStation): ?>
+                                                <button type="button" class="btn btn-outline btn-xs js-btn-resolve-station" data-charge-id="<?= $charge['id'] ?>" title="Ladestation erneut über OpenChargeMap/OpenStreetMap suchen" style="font-size: 0.75rem; padding: 2px 6px;">🔄</button>
                                             <?php endif; ?>
                                         <?php endif; ?>
                                         <span class="badge badge-info"><?= $modeIcon ?></span>
