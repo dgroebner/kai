@@ -38,7 +38,12 @@ class ChargingLocationService
         // 1. OpenChargeMap (primär, sofern OPENCHARGEMAP_API_KEY konfiguriert ist)
         $station = $this->queryOpenChargeMap($lat, $lon, $chargeMode);
 
-        // 2. Fallback: Overpass API, danach direkter Fallback auf OSM 0.6 API (map.json)
+        // 2. Fallback: Bundesnetzagentur-Ladesäulenregister via InfraNode (offizielle DE-Daten, ohne API-Key)
+        if ($station === null) {
+            $station = $this->queryBnetzaViaInfraNode($lat, $lon, $chargeMode);
+        }
+
+        // 3. Fallback: Overpass API, danach direkter Fallback auf OSM 0.6 API (map.json)
         if ($station === null) {
             $station = $this->queryOverpass($lat, $lon, $chargeMode);
         }
@@ -291,6 +296,206 @@ class ChargingLocationService
             ];
         } catch (Throwable $e) {
             $this->logger->warn("ChargingLocationService: OpenChargeMap Fehler ({$e->getMessage()})");
+        }
+
+        return null;
+    }
+
+    /**
+     * Fallback: Fragt das Bundesnetzagentur-Ladesäulenregister über die kostenlose InfraNode-API ab.
+     * Nutzt lokales Datei-Caching (Städteliste 7 Tage, Ladestationen pro Stadt 24 Stunden).
+     */
+    private function queryBnetzaViaInfraNode(float $lat, float $lon, ?string $chargeMode = null): ?array
+    {
+        $slug = $this->findNearestInfraNodeCity($lat, $lon);
+        if ($slug === null) {
+            return null;
+        }
+
+        $stations = $this->getInfraNodeCityStations($slug);
+        if (empty($stations)) {
+            return null;
+        }
+
+        $cosLat = max(0.1, cos(deg2rad($lat)));
+        $maxDistMeters = 250.0;
+        $candidates = [];
+
+        foreach ($stations as $st) {
+            if (!is_array($st) || !isset($st['lat'], $st['lon'])) {
+                continue;
+            }
+            $sLat = (float)$st['lat'];
+            $sLon = (float)$st['lon'];
+            $dx = ($sLon - $lon) * 111320 * $cosLat;
+            $dy = ($sLat - $lat) * 111320;
+            $distM = sqrt($dx * $dx + $dy * $dy);
+
+            if ($distM > $maxDistMeters) {
+                continue;
+            }
+
+            $isDc = (($st['charging_type'] ?? '') === 'Schnellladeeinrichtung');
+            if (!$isDc) {
+                foreach (($st['connectors'] ?? []) as $conn) {
+                    $type = strtoupper((string)($conn['type'] ?? ''));
+                    if (str_contains($type, 'DC') || str_contains($type, 'CCS') || str_contains($type, 'CHADEMO')) {
+                        $isDc = true;
+                        break;
+                    }
+                }
+            }
+
+            $candidates[] = [
+                'station' => $st,
+                'is_dc' => $isDc,
+                'dist' => $distM,
+            ];
+        }
+
+        if (empty($candidates)) {
+            return null;
+        }
+
+        usort($candidates, static function (array $a, array $b) use ($chargeMode): int {
+            if ($chargeMode === 'DC' && $a['is_dc'] !== $b['is_dc']) {
+                return $a['is_dc'] ? -1 : 1;
+            }
+            return $a['dist'] <=> $b['dist'];
+        });
+
+        $best = $candidates[0]['station'];
+        $operator = trim((string)($best['operator'] ?? '')) ?: null;
+
+        if ($operator !== null) {
+            $this->logger->info('ChargingLocationService: Ladestation über BNetzA/InfraNode gefunden.', [
+                'city' => $slug,
+                'operator' => $operator,
+                'distance_m' => round($candidates[0]['dist'], 1),
+            ]);
+        }
+
+        return [
+            'name' => null,
+            'operator' => $operator,
+            'tags' => [],
+        ];
+    }
+
+    /**
+     * Ermittelt den nächsten unterstützten InfraNode-Stadt-Slug im Umkreis von 20 km.
+     */
+    private function findNearestInfraNodeCity(float $lat, float $lon): ?string
+    {
+        $cities = $this->getInfraNodeCities();
+        if (empty($cities)) {
+            return null;
+        }
+
+        $cosLat = max(0.1, cos(deg2rad($lat)));
+        $bestSlug = null;
+        $bestDist = 20000.0; // max 20 km zum Stadtzentrum
+
+        foreach ($cities as $city) {
+            if (!is_array($city) || empty($city['slug']) || !isset($city['geo']['lat'], $city['geo']['lon'])) {
+                continue;
+            }
+            $dx = ((float)$city['geo']['lon'] - $lon) * 111320 * $cosLat;
+            $dy = ((float)$city['geo']['lat'] - $lat) * 111320;
+            $dist = sqrt($dx * $dx + $dy * $dy);
+            if ($dist < $bestDist) {
+                $bestDist = $dist;
+                $bestSlug = (string)$city['slug'];
+            }
+        }
+
+        return $bestSlug;
+    }
+
+    /**
+     * Lädt die InfraNode-Städteliste (7 Tage Datei-Cache).
+     */
+    private function getInfraNodeCities(): array
+    {
+        $cacheFile = sys_get_temp_dir() . '/kai_infranode_cities.json';
+        if (file_exists($cacheFile) && (time() - filemtime($cacheFile)) < 604800) {
+            $cached = json_decode((string)@file_get_contents($cacheFile), true);
+            if (is_array($cached) && !empty($cached)) {
+                return $cached;
+            }
+        }
+
+        $data = $this->fetchJson('https://infranode.dev/api/v1/cities', 4, 8, 'InfraNode-Cities');
+        $cities = is_array($data) ? ($data['data'] ?? []) : [];
+        if (!empty($cities)) {
+            @file_put_contents($cacheFile, json_encode($cities));
+            return $cities;
+        }
+
+        return [];
+    }
+
+    /**
+     * Lädt die BNetzA-Ladestationen einer Stadt von InfraNode (24 h Datei-Cache).
+     */
+    private function getInfraNodeCityStations(string $slug): array
+    {
+        if (!preg_match('/^[a-z0-9-]+$/', $slug)) {
+            return [];
+        }
+
+        $cacheFile = sys_get_temp_dir() . "/kai_infranode_charging_{$slug}.json";
+        if (file_exists($cacheFile) && (time() - filemtime($cacheFile)) < 86400) {
+            $cached = json_decode((string)@file_get_contents($cacheFile), true);
+            if (is_array($cached) && !empty($cached)) {
+                return $cached;
+            }
+        }
+
+        $data = $this->fetchJson("https://infranode.dev/api/v1/cities/{$slug}/charging", 4, 10, "InfraNode-Charging ({$slug})");
+        $stations = is_array($data) ? ($data['data']['payload']['stations'] ?? []) : [];
+        if (!empty($stations)) {
+            @file_put_contents($cacheFile, json_encode($stations));
+            return $stations;
+        }
+
+        return [];
+    }
+
+    /**
+     * Führt einen einfachen GET-JSON-Request mit Timeout und Warning-Logging aus.
+     */
+    private function fetchJson(string $url, int $connectTimeout, int $timeout, string $label): ?array
+    {
+        try {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_CONNECTTIMEOUT => $connectTimeout,
+                CURLOPT_TIMEOUT => $timeout,
+                CURLOPT_HTTPHEADER => [
+                    'User-Agent: Kai-ChargingLocation/1.0 (https://kai.agent-smith.de; contact: kai@agent-smith.de)',
+                    'Accept: application/json',
+                ],
+            ]);
+
+            $response = curl_exec($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlError = curl_error($ch);
+            curl_close($ch);
+
+            if ($response === false || $httpCode !== 200 || !is_string($response)) {
+                $this->logger->warn("ChargingLocationService: {$label} fehlgeschlagen.", [
+                    'http_code' => $httpCode,
+                    'error' => $curlError ?: null,
+                ]);
+                return null;
+            }
+
+            $decoded = json_decode($response, true);
+            return is_array($decoded) ? $decoded : null;
+        } catch (Throwable $e) {
+            $this->logger->warn("ChargingLocationService: {$label} Fehler ({$e->getMessage()})");
         }
 
         return null;

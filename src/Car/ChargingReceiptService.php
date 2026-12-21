@@ -205,12 +205,15 @@ class ChargingReceiptService
             $lossParams[':loss_pct'] = $lossPct;
         }
 
+        $fallbackOperator = (new ChargingLocationService(logger: $this->logger))->normalizeOperator($store);
+
         $updateStmt = $this->db->prepare("
             UPDATE vehicle_charges SET
                 receipt_id = :receipt_id,
                 receipt_item_id = :receipt_item_id,
                 cost_eur = :cost_eur,
-                tariff_category = :store
+                tariff_category = :store,
+                station_operator = COALESCE(NULLIF(station_operator, ''), :fallback_operator)
                 {$lossSql}
             WHERE id = :charge_id
         ");
@@ -220,6 +223,7 @@ class ChargingReceiptService
             ':receipt_item_id' => $receiptItemId,
             ':cost_eur' => $totalEur,
             ':store' => $store,
+            ':fallback_operator' => $fallbackOperator,
             ':charge_id' => $chargeId,
         ], $lossParams);
 

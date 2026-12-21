@@ -203,11 +203,19 @@ try {
                 $charge['charge_mode'] ?? null
             );
 
-            if ($resolved && (!empty($resolved['station_name']) || !empty($resolved['station_operator']))) {
+            $resolvedName = $resolved['station_name'] ?? null;
+            $resolvedOperator = $resolved['station_operator'] ?? null;
+
+            // Fallback: Betreiber aus verknüpftem Beleg übernehmen, falls keine Datenquelle einen lieferte
+            if (empty($resolvedOperator) && !empty($charge['receipt_store'])) {
+                $resolvedOperator = $locationService->normalizeOperator((string)$charge['receipt_store']);
+            }
+
+            if (!empty($resolvedName) || !empty($resolvedOperator)) {
                 $chargeRepo->updateChargeLocation(
                     $chargeId,
-                    $resolved['station_name'],
-                    $resolved['station_operator']
+                    $resolvedName,
+                    $resolvedOperator
                 );
             }
 
