@@ -9,8 +9,10 @@ class GeminiClient
 {
     private const DEFAULT_FALLBACK_MODELS = [
         'gemini-4-hydrogen',
+        'gemini-helium',
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite',
+        'gemini-4-neon',
     ];
 
     private string $apiKey;
@@ -23,7 +25,7 @@ class GeminiClient
     public function __construct(?string $model = null)
     {
         $this->apiKey = $_ENV['GEMINI_API_KEY'] ?? '';
-        $this->primaryModel = $model ?? ($_ENV['GEMINI_MODEL'] ?? 'gemini-3.1-flash-lite');
+        $this->primaryModel = $model ?? ($_ENV['GEMINI_MODEL'] ?? 'gemini-3.5-flash-lite');
         $this->fallbackModels = $this->resolveFallbackModels($this->primaryModel);
         $this->logger = new Logger();
     }
