@@ -747,7 +747,7 @@ class ChargingLocationService
         }
 
         try {
-            $url = 'https://api.openrouteservice.org/geocode/reverse?' . http_build_query([
+            $url = 'https://api.heigit.org/pelias/v1/reverse?' . http_build_query([
                 'api_key' => $this->orsApiKey,
                 'point.lat' => $lat,
                 'point.lon' => $lon,

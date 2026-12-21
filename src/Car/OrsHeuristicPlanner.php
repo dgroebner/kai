@@ -128,7 +128,7 @@ class OrsHeuristicPlanner implements RoutePlannerInterface
     {
         if (!empty($this->apiKey)) {
             try {
-                $url = 'https://api.openrouteservice.org/v2/directions/driving-car';
+                $url = 'https://api.heigit.org/openrouteservice/v2/directions/driving-car';
                 $payload = json_encode([
                     'coordinates' => [
                         [$startLon, $startLat],

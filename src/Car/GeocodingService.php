@@ -222,7 +222,7 @@ class GeocodingService
                 $queryParams['focus.point.lon'] = $homeLon;
             }
 
-            $url = 'https://api.openrouteservice.org/geocode/search?' . http_build_query($queryParams);
+            $url = 'https://api.heigit.org/pelias/v1/search?' . http_build_query($queryParams);
 
             $authHeader = str_starts_with($this->orsApiKey, 'Bearer ')
                 ? $this->orsApiKey
@@ -338,7 +338,7 @@ class GeocodingService
                     $queryParams['address'] = $street;
                 }
 
-                $url = 'https://api.openrouteservice.org/geocode/search/structured?' . http_build_query($queryParams);
+                $url = 'https://api.heigit.org/pelias/v1/search/structured?' . http_build_query($queryParams);
 
                 $ch = curl_init($url);
                 curl_setopt_array($ch, [
