@@ -14187,11 +14187,34 @@ body.wisdom-modal-open {
     align-items: start;
 }
 
+.dog-two-col > .card {
+    min-width: 0;
+}
+
 .dog-inline-form {
-    display: grid;
-    grid-template-columns: 150px 1fr 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 1rem;
+}
+
+.dog-inline-form input[type="date"] {
+    flex: 1 1 135px;
+    min-width: 0;
+}
+
+.dog-inline-form input[name="weight_kg"] {
+    flex: 1 1 110px;
+    min-width: 0;
+}
+
+.dog-inline-form input[name="note"] {
+    flex: 2 1 150px;
+    min-width: 0;
+}
+
+.dog-inline-form button[type="submit"] {
+    flex: 0 0 auto;
 }
 
 .dog-chart-wrap {
@@ -14898,9 +14921,53 @@ body.wisdom-modal-open {
 @media (max-width: 768px) {
     .dog-quick-grid,
     .dog-feeding-layout,
-    .dog-form-grid,
-    .dog-inline-form {
+    .dog-form-grid {
         grid-template-columns: 1fr;
+    }
+
+    .dog-inline-form > * {
+        flex: 1 1 100%;
+    }
+
+    .dog-stack-table thead {
+        display: none;
+    }
+
+    .dog-stack-table,
+    .dog-stack-table tbody,
+    .dog-stack-table tr,
+    .dog-stack-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .dog-stack-table tr {
+        border: 1px solid var(--bg-surface-hover);
+        border-radius: var(--border-radius);
+        padding: 0.45rem 0.65rem;
+        margin-bottom: 0.55rem;
+        background: rgba(15, 23, 42, 0.35);
+    }
+
+    .dog-stack-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        padding: 0.35rem 0;
+        text-align: right;
+    }
+
+    .dog-stack-table td:last-child {
+        border-bottom: none;
+    }
+
+    .dog-stack-table td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--text-muted);
+        text-align: left;
     }
 
     .dog-col-span-2 {

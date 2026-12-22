@@ -629,7 +629,7 @@ if ($profile !== null && !empty($profile['vet_website'])) {
                         <p class="text-muted dog-empty-note">Noch keine Gewichtsmessungen eingetragen.</p>
                     <?php else: ?>
                         <div class="table-responsive">
-                            <table class="data-table">
+                            <table class="data-table dog-compact-table dog-stack-table">
                                 <thead>
                                     <tr>
                                         <th>Datum</th>
